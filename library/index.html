@@ -1,0 +1,104 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Библиотека лунных дней · karusel-znaniy</title>
+<style>
+:root{--deep:#07090f;--space:#0d1220;--surface:#121a2c;--overlay:rgba(13,18,32,.9);--amber:#ffb347;--magenta:#ff4d8d;--cool:#4dc3ff;--acid:#7cff6b;--red:#ff5346;--ink:#f2ead8;--dim:#9aa3c0;--line:rgba(77,195,255,.22)}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}body{background:var(--deep);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+#bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(80% 60% at 80% 0%,#1a1030 0%,transparent 55%),radial-gradient(70% 50% at 10% 100%,#0a2038 0%,transparent 60%),linear-gradient(180deg,#0d1220,#07090f)}
+header{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 22px;background:var(--overlay);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+header .sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input[type=search]{background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 10px;font-size:13px}
+input[type=search]{min-width:180px}
+main{max-width:1240px;margin:0 auto;padding:26px 22px 60px}
+.daybar{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.daybar .head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.daybar .num{font-size:40px;font-weight:800;color:var(--amber)}
+.daybar .sym{font-size:18px;font-weight:700;color:var(--cool)}
+.daybar p{color:var(--dim);font-size:14px;max-width:900px;margin-top:6px}
+.daybar .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px}
+.daybar .col{background:var(--space);border:1px solid var(--line);border-radius:10px;padding:10px}
+.daybar .col h4{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cool);margin-bottom:4px}
+.daybar .col p{margin:0;font-size:13px}
+.signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-bottom:18px}
+.signs .sg{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;color:var(--dim)}
+.signs .sg b{color:var(--magenta)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--dim);border-radius:12px;padding:14px;transition:transform .2s}
+.card:hover{transform:translateY(-3px)}
+.card.l3{border-left-color:var(--acid)}.card.l2{border-left-color:var(--cool)}.card.l1{border-left-color:var(--amber)}.card.l0{border-left-color:var(--red)}
+.card .top{display:flex;align-items:center;gap:8px}
+.card .ic{font-size:20px}.card h3{font-size:15px;flex:1}
+.card .v{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px}
+.l3 .v{color:var(--acid);border:1px solid rgba(124,255,107,.4)}.l2 .v{color:var(--cool);border:1px solid rgba(77,195,255,.4)}.l1 .v{color:var(--amber);border:1px solid rgba(255,179,71,.4)}.l0 .v{color:var(--red);border:1px solid rgba(255,83,70,.4)}
+.card details{margin-top:8px}
+.card summary{cursor:pointer;color:var(--cool);font-size:12.5px;list-style:none}
+.card summary::after{content:' +';color:var(--amber)}
+.card details[open] summary::after{content:' –'}
+.card .why,.card .full{color:var(--dim);font-size:12.5px;margin-top:6px}
+.card .full b{color:var(--ink)}
+.card .full .do b{color:var(--acid)}.card .full .av b{color:var(--red)}.card .full .tp b{color:var(--amber)}
+.card .best{margin-top:8px;font-size:12px;color:var(--dim)}
+.card .best b{color:var(--acid);border:1px solid rgba(124,255,107,.35);border-radius:6px;padding:1px 7px;margin-left:4px}
+footer{padding:30px 22px;text-align:center;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line)}
+footer .sig .name{display:block;color:var(--ink);font-size:15px}
+footer .sig .brandline{display:block;color:var(--amber);font-weight:700}
+::-webkit-scrollbar{width:9px}::-webkit-scrollbar-track{background:var(--space)}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--amber),var(--magenta));border-radius:5px}
+@media(max-width:700px){header{padding:10px 12px}main{padding:16px 12px 50px}}
+</style></head><body>
+<div id="bg"></div>
+<header><h1>Библиотека лунных дней</h1>
+<div class="sel"><select id="sDay"></select><select id="sPhase"></select><select id="sSign"></select>
+<input type="search" id="q" placeholder="поиск сферы…"><select id="sSort"><option value="name">по названию</option><option value="good">сначала благоприятные</option><option value="bad">сначала осторожные</option></select>
+<button id="bJson" style="background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.45);color:var(--amber);border-radius:8px;padding:7px 12px;cursor:pointer">JSON</button></div></header>
+<main><div class="daybar" id="daybar"></div><div class="signs" id="signs"></div><div class="grid" id="grid"></div></main>
+<footer><div class="sig"><span class="name">Елена Грюнберг</span><span class="brandline">karusel-znaniy</span></div>
+<p style="margin-top:10px">Традиция помечена как традиция; астрономия вычисляется отдельно. Структура знания сверена по справочникам как по перечням фактов; все формулировки оригинальные.</p></footer>
+<script src="lunar-library.js"></script>
+<script src="days/day-01.js"></script>
+<script>
+/* манифест заполненных дней: добавлять номер после заполнения days/day-NN.js */
+(function(){var FULL=[2,3,4];for(var i=0;i<FULL.length;i++){var n=FULL[i],s=document.createElement('script');s.src='days/day-'+(n<10?'0'+n:n)+'.js';s.async=false;s.onload=function(){if(window.__lunarRender)window.__lunarRender();};document.head.appendChild(s);}})();
+</script>
+<script>
+(function(){
+"use strict";var L=window.LunarLibrary,F=window.LunarFull||{};
+var sDay=document.getElementById('sDay'),sPhase=document.getElementById('sPhase'),sSign=document.getElementById('sSign'),q=document.getElementById('q'),sSort=document.getElementById('sSort');
+L.days.forEach(function(d,i){sDay.add(new Option(d.n+' · '+d.symbol,i));});
+L.phases.forEach(function(p,i){sPhase.add(new Option(p.name,i));});
+L.signs.forEach(function(s,i){sSign.add(new Option('Луна в '+s.name,i));});
+sDay.value=13;sPhase.value=3;sSign.value=4;
+if(location.hash==='#day1'){sDay.value=0;}
+function render(){
+ var di=+sDay.value,pi=+sPhase.value,gi=+sSign.value,d=L.days[di],full=F[d.n];
+ var db=document.getElementById('daybar');
+ var h='<div class="head"><div class="num">'+d.n+'</div><div><div class="sym">'+d.symbol+' · '+d.element+'</div><p>'+d.tradition+'</p></div></div>';
+ if(full){h+='<div class="cols"><div class="col"><h4>что делать</h4><p>'+full.overview.do+'</p></div><div class="col"><h4>чего избегать</h4><p>'+full.overview.avoid+'</p></div><div class="col"><h4>тело</h4><p>'+full.overview.body+'</p></div><div class="col"><h4>сны</h4><p>'+full.overview.dream+'</p></div><div class="col"><h4>совет дня</h4><p>'+full.overview.tip+'</p></div></div>';}
+ db.innerHTML=h;
+ var sg=document.getElementById('signs');
+ sg.innerHTML=full?full.signs.map(function(s){var i=s.indexOf(':');return '<div class="sg"><b>'+s.slice(0,i)+'</b>'+s.slice(i)+'</div>';}).join(''):'';
+ var rows=L.spheres.map(function(s,i){var v=L.verdict(i,di,pi,gi);return {s:s,i:i,v:v,why:L.why(i,di,pi,gi),best:L.bestDays(i,pi,gi),full:full&&full.spheres[s.id]};});
+ var term=q.value.trim().toLowerCase();if(term)rows=rows.filter(function(r){return r.s.name.toLowerCase().indexOf(term)>=0;});
+ if(sSort.value==='good')rows.sort(function(a,b){return b.v.score-a.v.score;});
+ if(sSort.value==='bad')rows.sort(function(a,b){return a.v.score-b.v.score;});
+ if(sSort.value==='name')rows.sort(function(a,b){return a.s.name.localeCompare(b.s.name,'ru');});
+ var g=document.getElementById('grid');g.innerHTML='';
+ rows.forEach(function(r){
+  var c=document.createElement('div');c.className='card l'+r.v.level;
+  var fh=r.full?'<div class="full"><div class="do"><b>делать:</b> '+r.full.do+'</div><div class="av"><b>избегать:</b> '+r.full.avoid+'</div><div class="tp"><b>совет:</b> '+r.full.tip+'</div></div>':'';
+  c.innerHTML='<div class="top"><span class="ic">'+r.s.icon+'</span><h3>'+r.s.name+'</h3><span class="v">'+r.v.label+'</span></div>'+
+   '<details'+(r.full?' open':'')+'><summary>почему?'+(r.full?' и тексты':'')+'</summary>'+fh+'<div class="why">'+r.why+'</div></details>'+
+   '<div class="best">когда лучше:<b>'+r.best.join('</b><b>')+'</b></div>';
+  g.appendChild(c);});
+}
+[sDay,sPhase,sSign,sSort].forEach(function(el){el.addEventListener('change',render);});
+q.addEventListener('input',render);
+document.getElementById('bJson').addEventListener('click',function(){
+ var di=+sDay.value,pi=+sPhase.value,gi=+sSign.value;
+ var matrix=L.spheres.map(function(s,i){return {sphere:s.name,verdict:L.verdict(i,di,pi,gi),why:L.why(i,di,pi,gi),bestDays:L.bestDays(i,pi,gi),full:(F[L.days[di].n]&&F[L.days[di].n].spheres[s.id])||null};});
+ var blob=new Blob([JSON.stringify({meta:L.meta,day:L.days[di],overview:(F[L.days[di].n]||{}).overview||null,signs:(F[L.days[di].n]||{}).signs||null,phase:L.phases[pi],sign:L.signs[gi],matrix:matrix},null,2)],{type:'application/json'});
+ var a=document.createElement('a');a.download='lunar-library-day'+L.days[di].n+'.json';a.href=URL.createObjectURL(blob);a.click();});
+render();
+window.__lunarRender=render;
+})();
+</script></body></html>
