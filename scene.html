@@ -30,6 +30,8 @@
 </head>
 <body>
 <canvas id="kz-gl"></canvas>
+<div id="kz-err" style="display:none;position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:9;max-width:80vw;padding:12px 18px;border-radius:12px;border:1px solid rgba(255,93,143,.6);background:rgba(19,26,46,.92);color:#ff5d8f;font:600 13px/1.5 system-ui,sans-serif"></div>
+<script>window.addEventListener("error", function (e) { var b = document.getElementById("kz-err"); if (b) { b.style.display = "block"; b.textContent = "сцена: " + (e.message || "ошибка"); } });</script><!-- kz-err-banner -->
 <div class="kz-hud">лунный день <b id="kz-hud-day">20</b> · возраст <span id="kz-hud-age"></span> · видимость <span id="kz-hud-illum"></span></div>
 <aside class="kz-panel" id="kz-panel" aria-label="Регуляторы сцены">
   <h3>Фаза и свет</h3><div id="kz-g1"></div>
@@ -87,7 +89,7 @@
   DEFS.forEach(function (d) {
     var row = document.createElement('div'); row.className = 'kz-row';
     row.innerHTML = '<label for="kz-in-' + d[1] + '">' + d[2] + '</label><output id="kz-out-' + d[1] + '"></output><input id="kz-in-' + d[1] + '" type="range" min="' + d[3] + '" max="' + d[4] + '" step="' + d[5] + '">';
-    document.getElementById(d[0]).appendChild(row);
+    document.getElementById('kz-' + d[0]).appendChild(row);
     var inp = row.querySelector('input'); inputs[d[1]] = inp;
     inp.addEventListener('input', function () { P[d[1]] = parseFloat(inp.value); apply(); });
   });
