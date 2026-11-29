@@ -16,7 +16,7 @@
     var sels = document.querySelectorAll('select');
     for (var s = 0; s < sels.length; s++) {
       var sel = sels[s]; var opts = sel.options;
-      if (opts.length >= 29) { var found = false; for (var o = 0; o < opts.length; o++) { if (parseInt(opts[o].value, 10) === day) { sel.selectedIndex = o; found = true; break; } } if (!found && opts.length >= day) { sel.selectedIndex = day - 1; } sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (opts.length >= 29) { var found = false; for (var o = 0; o < opts.length; o++) { if (parseInt(opts[o].textContent, 10) === day) { sel.selectedIndex = o; found = true; break; } } if (!found && opts.length >= day) { sel.selectedIndex = day - 1; } sel.dispatchEvent(new Event('change', { bubbles: true })); }
       else { for (var o2 = 0; o2 < opts.length; o2++) { var t2 = opts[o2].textContent; if (t2.indexOf(calc.phase) === 0 || t2.indexOf('Луна в ' + calc.sign) === 0) { sel.selectedIndex = o2; sel.dispatchEvent(new Event('change', { bubbles: true })); break; } } }
     }
     var chip = document.getElementById('kz-chip');
