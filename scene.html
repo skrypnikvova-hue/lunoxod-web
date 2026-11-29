@@ -32,14 +32,15 @@
 <body>
 <canvas id="kz-sky"></canvas>
 <div id="kz-grade"></div><div id="kz-grain"></div>
-<div id="kz-load">проявляем небо…</div>
+<div id="kz-load">проявляем Луну…</div>
 <div id="kz-err" style="display:none;position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:9;max-width:80vw;padding:12px 18px;border-radius:12px;border:1px solid rgba(255,93,143,.6);background:rgba(16,22,40,.94);color:#ff5d8f;font:600 13px/1.5 system-ui,sans-serif"></div>
 <script>window.addEventListener('error', function (e) { var b = document.getElementById('kz-err'); if (b) { b.style.display = 'block'; b.textContent = 'сцена: ' + (e.message || 'ошибка'); } var l = document.getElementById('kz-load'); if (l) { l.style.display = 'none'; } });</script>
 <div class="kz-hud">лунный день <b id="kz-hud-day">20</b> · возраст <span id="kz-hud-age"></span> · видимость <span id="kz-hud-illum"></span> · яркость <span id="kz-hud-bright"></span></div>
 <aside class="kz-panel" aria-label="Регуляторы неба">
   <h3>Луна</h3><div id="kz-g1"></div>
-  <h3>Небо</h3><div id="kz-g2"></div>
-  <h3>Кадр</h3><div id="kz-g3"></div>
+  <h3>Поверхность</h3><div id="kz-g2"></div>
+  <h3>Небо</h3><div id="kz-g3"></div>
+  <h3>Кадр</h3><div id="kz-g4"></div>
   <div class="kz-actions">
     <button id="kz-reset" type="button">Сброс</button>
     <button id="kz-rand" type="button">Случайно</button>
@@ -53,135 +54,171 @@
   var cv = document.getElementById('kz-sky');
   var ctx = cv.getContext('2d');
   if (!ctx) { var b0 = document.getElementById('kz-err'); b0.style.display = 'block'; b0.textContent = 'Canvas недоступен'; document.getElementById('kz-load').style.display = 'none'; return; }
-  var DEF = { day: 20, scale: 0.92, glow: 0.55, libration: 0.04, stars: 1300, milky: 0.7, tilt: 24, grain: 0.06, exposure: 1.0, horizon: 0.5 };
+  var SYN = 29.530588853;
+  var DEF = { day: 20, scale: 0.92, glow: 0.5, libration: 0.03, exposure: 1.0, relief: 1.3, maria: 0.55, stars: 1300, milky: 0.65, tilt: 24, horizon: 0.55, grain: 0.06 };
   var P = {}; for (var k0 in DEF) { P[k0] = DEF[k0]; }
   var calc = window.KZLunar ? KZLunar.now() : { day: 20 }; P.day = calc.day;
   function h2(x, y) { var n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
   function vnoise(x, y) { var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); var a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), d = h2(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
   function fbm(x, y, oct) { var s = 0, amp = 0.5, f = 1; for (var i = 0; i < oct; i++) { s += amp * vnoise(x * f, y * f); amp *= 0.5; f *= 2.03; } return s; }
-  function mk(n) { var c = document.createElement('canvas'); c.width = c.height = n; return c; }
-  var MT = 1024;
-  var moonTex = mk(MT);
+  function mk(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; }
+  var HN = 512;
+  var height = new Float32Array(HN * HN);
+  var albedo = new Float32Array(HN * HN);
+  var mariaM = new Float32Array(HN * HN);
+  var craters = [];
   (function () {
-    var g = moonTex.getContext('2d');
-    var im = g.createImageData(MT, MT);
-    for (var y = 0; y < MT; y++) { for (var x = 0; x < MT; x++) {
-      var dx = x - MT / 2, dy = y - MT / 2; var d = Math.sqrt(dx * dx + dy * dy) / (MT / 2);
-      var i = (y * MT + x) * 4;
-      if (d > 1) { im.data[i + 3] = 0; continue; }
-      var u = x / MT * 8, v = y / MT * 4;
-      var base = 0.60 + fbm(u * 3, v * 3, 5) * 0.18 + fbm(u * 15, v * 15, 3) * 0.06;
-      var ma = Math.max(0, Math.min(1, (0.46 - fbm(u * 1.15 + 7, v * 1.15 + 3, 5)) * 6));
-      base *= 1 - ma * 0.42;
-      var limb = Math.pow(Math.max(0, 1 - d * d), 0.30);
-      var g2 = Math.max(0, Math.min(1, base)) * limb;
-      var tint = 0.95 + fbm(u * 9, v * 9, 3) * 0.10;
-      im.data[i] = g2 * 255 * tint; im.data[i + 1] = g2 * 255 * tint; im.data[i + 2] = g2 * 255 * (tint + 0.03); im.data[i + 3] = 255;
+    for (var i = 0; i < 300; i++) { craters.push({ x: Math.random() * HN, y: Math.random() * HN, r: 2 + Math.pow(Math.random(), 2.6) * 34, d: 0.45 + Math.random() * 0.55 }); }
+    for (var y = 0; y < HN; y++) { for (var x = 0; x < HN; x++) {
+      var u = x / HN * 8, v = y / HN * 4; var idx = y * HN + x;
+      var h = fbm(u * 3, v * 3, 5) * 0.30 + fbm(u * 16, v * 16, 3) * 0.05;
+      var a = 0.60 + fbm(u * 3 + 5, v * 3 + 9, 5) * 0.12 + fbm(u * 18, v * 18, 3) * 0.05;
+      var m = Math.max(0, Math.min(1, (0.46 - fbm(u * 1.15 + 7, v * 1.15 + 3, 5)) * 6));
+      mariaM[idx] = m;
+      height[idx] = h; albedo[idx] = a;
     } }
-    g.putImageData(im, 0, 0);
-    g.save(); g.beginPath(); g.arc(MT / 2, MT / 2, MT / 2, 0, 7); g.clip();
-    for (var c = 0; c < 430; c++) {
-      var an = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * MT * 0.48;
-      var cx = MT / 2 + Math.cos(an) * rr, cy = MT / 2 + Math.sin(an) * rr;
-      var r = 2.5 + Math.pow(Math.random(), 2.4) * 50, deep = 0.5 + Math.random() * 0.5;
-      var gr = g.createRadialGradient(cx - r * 0.22, cy - r * 0.22, r * 0.06, cx, cy, r);
-      gr.addColorStop(0, 'rgba(46,46,50,' + (0.55 * deep) + ')');
-      gr.addColorStop(0.55, 'rgba(78,78,82,' + (0.34 * deep) + ')');
-      gr.addColorStop(0.8, 'rgba(238,238,244,' + (0.5 * deep) + ')');
-      gr.addColorStop(1, 'rgba(128,128,132,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-      if (r > 24) {
-        g.fillStyle = 'rgba(220,220,228,.5)'; g.beginPath(); g.arc(cx, cy, r * 0.13, 0, 7); g.fill();
-        g.strokeStyle = 'rgba(222,222,230,.13)'; g.lineWidth = 1.3;
-        for (var ray = 0; ray < 10; ray++) { var a2 = Math.random() * 6.283; var len = r * (2 + Math.random() * 2.4); g.beginPath(); g.moveTo(cx + Math.cos(a2) * r * 0.9, cy + Math.sin(a2) * r * 0.9); g.lineTo(cx + Math.cos(a2) * len, cy + Math.sin(a2) * len); g.stroke(); }
+    craters.forEach(function (c) {
+      var x0 = Math.max(0, Math.floor(c.x - c.r * 1.3)), x1 = Math.min(HN - 1, Math.ceil(c.x + c.r * 1.3));
+      var y0 = Math.max(0, Math.floor(c.y - c.r * 1.3)), y1 = Math.min(HN - 1, Math.ceil(c.y + c.r * 1.3));
+      for (var y = y0; y <= y1; y++) { for (var x = x0; x <= x1; x++) {
+        var dd = Math.sqrt((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y)) / c.r;
+        if (dd > 1.3) { continue; }
+        var idx = y * HN + x;
+        var bowl = dd < 1 ? (1 - dd * dd) : 0;
+        var rim = Math.exp(-Math.pow((dd - 0.92) / 0.14, 2));
+        var peak = c.r > 14 ? Math.exp(-Math.pow(dd / 0.14, 2)) * 0.35 : 0;
+        height[idx] += c.d * (rim * 0.5 - bowl * 0.62 + peak);
+        albedo[idx] *= 1 - bowl * 0.10 * c.d;
+        albedo[idx] *= 1 + rim * 0.05 * c.d;
+      } }
+    });
+    for (var rI = 0; rI < 7; rI++) {
+      var c2 = craters[Math.floor(Math.random() * craters.length)];
+      if (c2.r < 16) { continue; }
+      for (var ray = 0; ray < 12; ray++) {
+        var an = Math.random() * 6.283; var len = c2.r * (3 + Math.random() * 5);
+        for (var t = 1; t < len; t += 1) {
+          var xx = Math.round(c2.x + Math.cos(an) * t), yy = Math.round(c2.y + Math.sin(an) * t);
+          if (xx < 0 || yy < 0 || xx >= HN || yy >= HN) { break; }
+          albedo[yy * HN + xx] += 0.05 * (1 - t / len);
+        }
       }
     }
-    g.restore();
   })();
-  var shadowTex = mk(MT);
-  function bakePhase(age) {
-    var g = shadowTex.getContext('2d');
-    g.clearRect(0, 0, MT, MT);
-    var th = 2 * Math.PI * age / 29.530588853;
-    var a = Math.cos(th) * MT / 2;
-    var waxing = age < 29.530588853 / 2;
-    g.save();
-    if (!waxing) { g.translate(MT, 0); g.scale(-1, 1); }
-    g.fillStyle = '#000';
-    g.beginPath(); g.arc(MT / 2, MT / 2, MT / 2, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fill();
-    if (a > 0) { g.beginPath(); g.ellipse(MT / 2, MT / 2, a, MT / 2, 0, 0, 7); g.fill(); }
-    else if (a < 0) { g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(MT / 2, MT / 2, -a, MT / 2, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }
-    g.restore();
+  var normals = new Float32Array(HN * HN * 3);
+  (function () {
+    function hAt(x, y) { x = (x + HN) % HN; y = Math.max(0, Math.min(HN - 1, y)); return height[y * HN + x]; }
+    for (var y = 0; y < HN; y++) { for (var x = 0; x < HN; x++) {
+      var dx = (hAt(x + 1, y) - hAt(x - 1, y)) * 2.2; var dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 2.2;
+      var l = Math.sqrt(dx * dx + dy * dy + 1); var i = (y * HN + x) * 3;
+      normals[i] = -dx / l; normals[i + 1] = -dy / l; normals[i + 2] = 1 / l;
+    } }
+  })();
+  var moonCache = { key: '', canvas: null };
+  function bakeMoon(size, day, relief, mariaI, exposure) {
+    var key = size + '|' + day + '|' + relief.toFixed(2) + '|' + mariaI.toFixed(2) + '|' + exposure.toFixed(2);
+    if (moonCache.key === key) { return moonCache.canvas; }
+    var c = mk(size); var g = c.getContext('2d'); var im = g.createImageData(size, size);
+    var age = (day - 1) + 0.5;
+    var psi = Math.PI - 2 * Math.PI * age / SYN;
+    var Lx = Math.sin(psi), Lz = Math.cos(psi);
+    var f = (1 + Math.cos(psi)) / 2;
+    var bright = (0.70 + 0.30 * f) * exposure;
+    var half = size / 2;
+    for (var y = 0; y < size; y++) {
+      var py = (y + 0.5 - half) / half;
+      for (var x = 0; x < size; x++) {
+        var px = (x + 0.5 - half) / half;
+        var d2 = px * px + py * py;
+        var i4 = (y * size + x) * 4;
+        if (d2 > 1) { im.data[i4 + 3] = 0; continue; }
+        var pz = Math.sqrt(1 - d2);
+        var tx = Math.min(HN - 1, Math.max(0, Math.floor((px * 0.5 + 0.5) * HN)));
+        var ty = Math.min(HN - 1, Math.max(0, Math.floor((py * 0.5 + 0.5) * HN)));
+        var ti = ty * HN + tx; var ni = ti * 3;
+        var nx = normals[ni] * relief, ny = normals[ni + 1] * relief, nz = normals[ni + 2];
+        var nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        nx /= nl; ny /= nl; nz /= nl;
+        var ndl = nx * Lx + nz * Lz;
+        var dayF = Math.max(0, Math.min(1, (ndl + 0.03) / 0.10));
+        dayF = dayF * dayF * (3 - 2 * dayF);
+        var a = albedo[ti] * (1 - mariaM[ti] * 0.45 * mariaI);
+        var limb = Math.pow(pz, 0.35);
+        var lit = a * (0.030 + Math.max(ndl, 0) * 1.12) * limb;
+        var es = a * 0.045 * (1 - dayF);
+        var rC = (lit + es * 0.72) * bright;
+        var gC = (lit + es * 0.82) * bright;
+        var bC = (lit + es * 1.00) * bright;
+        rC = Math.pow(1 - Math.exp(-rC * 1.9), 0.4545);
+        gC = Math.pow(1 - Math.exp(-gC * 1.9), 0.4545);
+        bC = Math.pow(1 - Math.exp(-bC * 1.9), 0.4545);
+        im.data[i4] = Math.min(255, rC * 255); im.data[i4 + 1] = Math.min(255, gC * 255); im.data[i4 + 2] = Math.min(255, bC * 255); im.data[i4 + 3] = 255;
+      }
+    }
+    g.putImageData(im, 0, 0);
+    moonCache.key = key; moonCache.canvas = c;
+    return c;
   }
-  var milkyTex = mk(1024);
+  var milkyTex = mk(1024, 512);
   (function () {
     var g = milkyTex.getContext('2d');
     for (var i = 0; i < 9000; i++) {
       var t = Math.random(); var x = t * 1024;
-      var band = 512 + (fbm(t * 6, 3.7, 4) - 0.5) * 260 + (Math.random() - 0.5) * 150;
-      var lane = fbm(t * 9 + 2, band * 0.01, 4);
-      if (lane > 0.60 && Math.random() < 0.8) { continue; }
-      var al = 0.05 + Math.random() * 0.22;
-      var hue = Math.random();
+      var band = 256 + (fbm(t * 6, 3.7, 4) - 0.5) * 130 + (Math.random() - 0.5) * 75;
+      if (fbm(t * 9 + 2, band * 0.01, 4) > 0.60 && Math.random() < 0.8) { continue; }
+      var al = 0.05 + Math.random() * 0.22; var hue = Math.random();
       g.fillStyle = hue < 0.5 ? 'rgba(255,214,170,' + al + ')' : (hue < 0.8 ? 'rgba(160,190,255,' + al + ')' : 'rgba(255,150,180,' + al + ')');
       var s = Math.random() < 0.9 ? 1 : 2;
       g.fillRect(x, band, s, s);
     }
-    var gr = g.createLinearGradient(0, 300, 0, 724);
+    var gr = g.createLinearGradient(0, 150, 0, 362);
     gr.addColorStop(0, 'rgba(120,150,255,0)'); gr.addColorStop(0.5, 'rgba(150,170,255,.05)'); gr.addColorStop(1, 'rgba(120,150,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 300, 1024, 424);
+    g.fillStyle = gr; g.fillRect(0, 150, 1024, 212);
   })();
-  var horizonTex = document.createElement('canvas');
+  var horizonTex = mk(2, 2);
   function bakeHorizon(w, h) {
-    horizonTex.width = w; horizonTex.height = h;
+    horizonTex = mk(w, h);
     var g = horizonTex.getContext('2d');
     var base = h * 0.86;
     var gr = g.createLinearGradient(0, base - h * 0.18, 0, h);
     gr.addColorStop(0, 'rgba(20,40,60,0)'); gr.addColorStop(0.6, 'rgba(16,30,48,.55)'); gr.addColorStop(1, 'rgba(6,10,18,.95)');
-    g.fillStyle = gr; g.fillRect(0, base - h * 0.18, w, h * 0.18 + h * 0.14);
-    g.fillStyle = '#05080f';
-    g.beginPath(); g.moveTo(0, h);
-    for (var x = 0; x <= w; x += 8) { var y = base + fbm(x * 0.004, 7.3, 4) * h * 0.05 - h * 0.02; g.lineTo(x, y); }
+    g.fillStyle = gr; g.fillRect(0, base - h * 0.18, w, h * 0.32);
+    g.fillStyle = '#05080f'; g.beginPath(); g.moveTo(0, h);
+    for (var x = 0; x <= w; x += 8) { g.lineTo(x, base + fbm(x * 0.004, 7.3, 4) * h * 0.05 - h * 0.02); }
     g.lineTo(w, h); g.closePath(); g.fill();
-    g.fillStyle = '#03060c';
-    g.beginPath(); g.moveTo(0, h);
-    for (var x2 = 0; x2 <= w; x2 += 6) { var y2 = base + h * 0.035 + fbm(x2 * 0.006 + 31, 2.1, 4) * h * 0.045; g.lineTo(x2, y2); }
+    g.fillStyle = '#03060c'; g.beginPath(); g.moveTo(0, h);
+    for (var x2 = 0; x2 <= w; x2 += 6) { g.lineTo(x2, base + h * 0.035 + fbm(x2 * 0.006 + 31, 2.1, 4) * h * 0.045); }
     g.lineTo(w, h); g.closePath(); g.fill();
     for (var tI = 0; tI < 60; tI++) {
-      var tx = Math.random() * w; var ty = base + h * 0.03 + fbm(tx * 0.006 + 31, 2.1, 4) * h * 0.045;
-      var th2 = 6 + Math.random() * 16;
-      g.fillStyle = '#020409';
-      g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - 3 - Math.random() * 3, ty + th2); g.lineTo(tx + 3 + Math.random() * 3, ty + th2); g.closePath(); g.fill();
+      var tx = Math.random() * w; var ty = base + h * 0.03 + fbm(tx * 0.006 + 31, 2.1, 4) * h * 0.045; var th2 = 6 + Math.random() * 16;
+      g.fillStyle = '#020409'; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - 3 - Math.random() * 3, ty + th2); g.lineTo(tx + 3 + Math.random() * 3, ty + th2); g.closePath(); g.fill();
     }
   }
   var grainC = mk(128);
   (function () { var g = grainC.getContext('2d'); var im = g.createImageData(128, 128); for (var i = 0; i < im.data.length; i += 4) { var v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } g.putImageData(im, 0, 0); document.getElementById('kz-grain').style.backgroundImage = 'url(' + grainC.toDataURL() + ')'; })();
   var stars = [];
-  function bakeStars() {
-    stars = [];
-    for (var i = 0; i < 2000; i++) { stars.push({ x: Math.random(), y: Math.random() * 0.9, r: 0.4 + Math.pow(Math.random(), 2.5) * 1.5, ph: Math.random() * 6.283, sp: 0.4 + Math.random() * 1.4, c: Math.random() < 0.6 ? '255,255,255' : (Math.random() < 0.5 ? '170,195,255' : '255,214,170') }); }
-  }
-  bakeStars();
+  for (var sI = 0; sI < 2000; sI++) { stars.push({ x: Math.random(), y: Math.random() * 0.92, r: 0.35 + Math.pow(Math.random(), 2.6) * 1.5, ph: Math.random() * 6.283, sp: 0.4 + Math.random() * 1.4, c: Math.random() < 0.6 ? '255,255,255' : (Math.random() < 0.5 ? '170,195,255' : '255,214,170') }); }
   var DEFS = [
-    ['g1', 'day', 'Лунный день', 1, 30, 1], ['g1', 'scale', 'Размер Луны', 0.6, 1, 0.02], ['g1', 'glow', 'Гало', 0, 1, 0.05], ['g1', 'libration', 'Либрация', 0, 0.15, 0.01], ['g1', 'exposure', 'Экспозиция', 0.7, 1.3, 0.05],
-    ['g2', 'stars', 'Звёзды', 200, 2000, 20], ['g2', 'milky', 'Млечный Путь', 0, 1, 0.05], ['g2', 'tilt', 'Наклон пояса', 0, 180, 1], ['g2', 'horizon', 'Горизонт', 0, 1, 0.05],
-    ['g3', 'grain', 'Зерно плёнки', 0.02, 0.12, 0.01]
+    ['g1', 'day', 'Лунный день', 1, 30, 1], ['g1', 'scale', 'Размер Луны', 0.6, 1, 0.02], ['g1', 'glow', 'Гало', 0, 1, 0.05], ['g1', 'libration', 'Либрация', 0, 0.12, 0.01], ['g1', 'exposure', 'Экспозиция', 0.7, 1.3, 0.05],
+    ['g2', 'relief', 'Глубина кратеров', 0.4, 2.2, 0.05], ['g2', 'maria', 'Моря', 0.2, 0.9, 0.05],
+    ['g3', 'stars', 'Звёзды', 200, 2000, 20], ['g3', 'milky', 'Млечный Путь', 0, 1, 0.05], ['g3', 'tilt', 'Наклон пояса', 0, 180, 1], ['g3', 'horizon', 'Горизонт', 0, 1, 0.05],
+    ['g4', 'grain', 'Зерно плёнки', 0.02, 0.12, 0.01]
   ];
   var inputs = {};
+  var bakeTimer = 0;
+  function scheduleBake() { clearTimeout(bakeTimer); bakeTimer = setTimeout(function () { moonCache.key = ''; apply(); }, 120); }
   DEFS.forEach(function (d) {
     var row = document.createElement('div'); row.className = 'kz-row';
     row.innerHTML = '<label for="kz-in-' + d[1] + '">' + d[2] + '</label><output id="kz-out-' + d[1] + '"></output><input id="kz-in-' + d[1] + '" type="range" min="' + d[3] + '" max="' + d[4] + '" step="' + d[5] + '">';
     document.getElementById('kz-' + d[0]).appendChild(row);
     var inp = row.querySelector('input'); inputs[d[1]] = inp;
-    inp.addEventListener('input', function () { P[d[1]] = parseFloat(inp.value); apply(); });
+    inp.addEventListener('input', function () { P[d[1]] = parseFloat(inp.value); if (d[1] === 'relief' || d[1] === 'maria' || d[1] === 'exposure' || d[1] === 'day') { scheduleBake(); } else { apply(); } });
   });
   function syncUI() { for (var k in inputs) { inputs[k].value = P[k]; document.getElementById('kz-out-' + k).textContent = Math.round(P[k] * 100) / 100; } }
-  var age = 19.5, illum = 0.77, bright = 0.93;
+  var age = 19.5, illum = 0.77;
   function apply() {
     age = (P.day - 1) + 0.5;
-    illum = (1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2;
-    bright = (0.70 + 0.30 * illum) * P.exposure;
-    bakePhase(age);
+    illum = (1 - Math.cos(2 * Math.PI * age / SYN)) / 2;
     document.getElementById('kz-hud-day').textContent = P.day;
     document.getElementById('kz-hud-age').textContent = Math.floor(age) + 'д ' + Math.floor((age % 1) * 24) + 'ч';
     document.getElementById('kz-hud-illum').textContent = (illum * 100).toFixed(2).replace('.', ',') + ' %';
@@ -194,7 +231,7 @@
     PR = Math.min(window.devicePixelRatio || 1, 2);
     W = Math.floor(window.innerWidth * PR); H = Math.floor(window.innerHeight * PR);
     cv.width = W; cv.height = H;
-    bakeHorizon(W, H);
+    bakeHorizon(W, H); moonCache.key = '';
   }
   window.addEventListener('resize', fit); fit();
   var panX = 0, panY = 0, tPanX = 0, tPanY = 0, zoom = 1, tZoom = 1, lastDrag = 0;
@@ -208,9 +245,9 @@
   function startAudio() { if (actx || muted) { return; } try { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 0.05; master.connect(actx.destination); var o1 = actx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 55; var o2 = actx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 82.5; var g2 = actx.createGain(); g2.gain.value = 0.4; o2.connect(g2); g2.connect(master); o1.connect(master); var lfo = actx.createOscillator(); lfo.frequency.value = 0.07; var lg = actx.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(master.gain); o1.start(); o2.start(); lfo.start(); } catch (e) {} }
   function setMuted(m) { muted = m; if (master) { master.gain.value = m ? 0 : 0.05; } var b = document.getElementById('kz-sound-local'); b.textContent = m ? 'звук выкл' : 'звук вкл'; b.setAttribute('aria-pressed', m); b.classList.toggle('kz-warn', m); }
   document.getElementById('kz-sound-local').addEventListener('click', function () { setMuted(!muted); startAudio(); try { parent.postMessage({ type: 'kz-sound-state', muted: muted }, '*'); } catch (e) {} });
-  window.addEventListener('message', function (e) { var m = e.data || {}; if (m.type === 'kz-sound') { setMuted(!!m.muted); if (!muted) { startAudio(); } } if (m.type === 'kz-day' && m.day) { P.day = m.day; apply(); } });
-  document.getElementById('kz-reset').addEventListener('click', function () { for (var k in DEF) { P[k] = DEF[k]; } P.day = calc.day; tPanX = 0; tPanY = 0; tZoom = 1; apply(); });
-  document.getElementById('kz-rand').addEventListener('click', function () { DEFS.forEach(function (d) { if (d[1] === 'day') { return; } P[d[1]] = d[3] + Math.random() * (d[4] - d[3]); }); apply(); });
+  window.addEventListener('message', function (e) { var m = e.data || {}; if (m.type === 'kz-sound') { setMuted(!!m.muted); if (!muted) { startAudio(); } } if (m.type === 'kz-day' && m.day) { P.day = m.day; moonCache.key = ''; apply(); } });
+  document.getElementById('kz-reset').addEventListener('click', function () { for (var k in DEF) { P[k] = DEF[k]; } P.day = calc.day; tPanX = 0; tPanY = 0; tZoom = 1; moonCache.key = ''; apply(); });
+  document.getElementById('kz-rand').addEventListener('click', function () { DEFS.forEach(function (d) { if (d[1] === 'day') { return; } P[d[1]] = d[3] + Math.random() * (d[4] - d[3]); }); moonCache.key = ''; apply(); });
   document.getElementById('kz-png').addEventListener('click', function () { var a = document.createElement('a'); a.download = 'lunoxod-day-' + P.day + '.png'; a.href = cv.toDataURL('image/png'); a.click(); });
   var raf = 0, drift = 0;
   function loop(t) {
@@ -218,7 +255,7 @@
     if (performance.now() - lastDrag > 3500) { drift += 0.00004; tPanX = Math.sin(drift * 6) * W * 0.012; tPanY = Math.cos(drift * 4) * H * 0.008; }
     panX += (tPanX - panX) * 0.07; panY += (tPanY - panY) * 0.07; zoom += (tZoom - zoom) * 0.08;
     var r = Math.min(W, H) * 0.34 * P.scale * zoom;
-    var pad = r * 1.12;
+    var pad = r * 1.10;
     var cx = Math.max(pad, Math.min(W - pad, W / 2 + panX));
     var cy = Math.max(pad, Math.min(H - pad - H * 0.10 * P.horizon, H * 0.42 + panY));
     var bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -236,24 +273,23 @@
       var tw = 0.55 + 0.45 * Math.sin(t * 0.001 * s.sp + s.ph);
       var sx = (s.x * W + panX * 0.15 + drift * W * 0.02) % W; if (sx < 0) { sx += W; }
       var sy = s.y * H + panY * 0.15;
+      var sr = s.r * PR * (0.8 + 0.3 * tw);
       ctx.fillStyle = 'rgba(' + s.c + ',' + (0.25 + 0.6 * tw).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(sx, sy, s.r * PR * (0.8 + 0.3 * tw), 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill();
+      if (s.r > 1.3) { ctx.fillStyle = 'rgba(' + s.c + ',' + (0.10 * tw).toFixed(3) + ')'; ctx.fillRect(sx - sr * 3, sy - 0.5 * PR, sr * 6, PR); ctx.fillRect(sx - 0.5 * PR, sy - sr * 3, PR, sr * 6); }
     }
-    var glowA = (0.10 + P.glow * 0.22) * (0.35 + 0.65 * illum) * (0.92 + 0.08 * Math.sin(t * 0.00044));
-    var gr = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 2.1);
+    var glowA = (0.08 + P.glow * 0.18) * (0.35 + 0.65 * illum) * (0.92 + 0.08 * Math.sin(t * 0.00044));
+    var gr = ctx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 2.0);
     gr.addColorStop(0, 'rgba(255,244,214,' + glowA.toFixed(3) + ')');
-    gr.addColorStop(0.45, 'rgba(255,196,120,' + (glowA * 0.35).toFixed(3) + ')');
+    gr.addColorStop(0.45, 'rgba(255,196,120,' + (glowA * 0.32).toFixed(3) + ')');
     gr.addColorStop(1, 'rgba(255,179,71,0)');
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r * 2.1, 0, 7); ctx.fill();
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r * 2.0, 0, 7); ctx.fill();
+    var size = Math.max(256, Math.min(1024, Math.round(r * 2 / 64) * 64));
+    var moon = bakeMoon(size, P.day, P.relief, P.maria, P.exposure);
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(Math.sin(t * 0.00005) * P.libration);
-    ctx.globalAlpha = 0.05 + 0.05 * (1 - illum);
-    ctx.drawImage(moonTex, -r, -r, r * 2, r * 2);
-    ctx.globalAlpha = Math.max(0, Math.min(1, bright));
-    ctx.drawImage(moonTex, -r, -r, r * 2, r * 2);
-    ctx.globalAlpha = 0.93;
-    ctx.drawImage(shadowTex, -r, -r, r * 2, r * 2);
+    ctx.drawImage(moon, -r, -r, r * 2, r * 2);
     ctx.restore();
     ctx.globalAlpha = P.horizon;
     ctx.drawImage(horizonTex, 0, 0);
@@ -261,7 +297,7 @@
   }
   apply(); loop(0);
   var ld = document.getElementById('kz-load'); ld.style.opacity = '0'; setTimeout(function () { ld.style.display = 'none'; }, 700);
-  window.addEventListener('pagehide', function () { cancelAnimationFrame(raf); if (actx) { actx.close(); } });
+  window.addEventListener('pagehide', function () { cancelAnimationFrame(raf); clearTimeout(bakeTimer); if (actx) { actx.close(); } });
 })();
 </script>
 <!-- kz-unify -->
