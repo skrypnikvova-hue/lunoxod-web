@@ -38,7 +38,7 @@
 <script src="lunar.js"></script>
 <script>
 (function () {
-  var KEY = 'kz.lunar.v1';
+  var KEY = 'kz.lunar.v2';
   var calc = KZLunar.now();
   function readState() { try { return JSON.parse(localStorage.getItem(KEY)) || { mode: 'auto' }; } catch (e) { return { mode: 'auto' }; } }
   var state = readState();

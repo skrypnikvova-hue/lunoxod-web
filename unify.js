@@ -1,7 +1,7 @@
 (function () {
   if (window.__kzUnify) { return; } window.__kzUnify = true;
   var inFrame = window.self !== window.top;
-  var KEY = 'kz.lunar.v1';
+  var KEY = 'kz.lunar.v2';
   function readState() { try { return JSON.parse(localStorage.getItem(KEY)) || { mode: 'auto' }; } catch (e) { return { mode: 'auto' }; } }
   function writeState(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   var calc = window.KZLunar.now();
@@ -47,6 +47,7 @@
     document.getElementById('kz-today').addEventListener('click', function () { state = { mode: 'auto' }; writeState(state); apply(); broadcast(); });
   }
   document.addEventListener('change', function (e) {
+    if (!e.isTrusted) { return; }
     var t = e.target;
     if (t.tagName === 'SELECT' && t.options.length >= 29) { state = { mode: 'manual', day: parseInt(t.value, 10) || (t.selectedIndex + 1) }; writeState(state); apply(); broadcast(); }
     else if (t.type === 'range' && isDayRange(t)) { state = { mode: 'manual', day: parseInt(t.value, 10) }; writeState(state); broadcast(); }

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LunoXod · сцена</title>
+<link rel="stylesheet" href="unify.css">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#070b18;color:#f2ead8;font-family:system-ui,sans-serif}
+  #kz-gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #kz-gl:active{cursor:grabbing}
+  .kz-hud{position:fixed;top:12px;left:14px;z-index:4;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,179,71,.35);background:rgba(13,18,32,.72);backdrop-filter:blur(6px);font:600 13px/1.4 system-ui,sans-serif;letter-spacing:.03em;color:#ffb347;animation:kzDrop .6s .1s cubic-bezier(.2,.8,.2,1) both}
+  .kz-hud span{color:#9aa3c0;font-weight:500}
+  .kz-panel{position:fixed;top:12px;right:12px;bottom:12px;width:262px;z-index:4;overflow-y:auto;padding:14px;border-radius:16px;border:1px solid rgba(77,195,255,.28);background:linear-gradient(160deg,rgba(13,18,32,.9),rgba(19,26,46,.86));backdrop-filter:blur(8px);animation:kzDrop .6s .2s cubic-bezier(.2,.8,.2,1) both}
+  .kz-panel h3{margin:10px 0 6px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#4dc3ff}
+  .kz-row{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;margin:7px 0}
+  .kz-row label{font:500 12px/1.2 system-ui,sans-serif;color:#f2ead8}
+  .kz-row output{font:700 12px/1 system-ui,sans-serif;color:#ffb347}
+  .kz-row input[type=range]{grid-column:1/-1;width:100%;height:4px;appearance:none;border-radius:4px;background:linear-gradient(90deg,#4dc3ff,#ff5d8f);outline:none}
+  .kz-row input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:#ffb347;border:2px solid #070b18;box-shadow:0 0 8px rgba(255,179,71,.7);cursor:pointer;transition:transform .15s}
+  .kz-row input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.25)}
+  .kz-row input[type=range]:focus-visible{outline:2px solid #4dc3ff;outline-offset:4px}
+  .kz-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .kz-actions button{flex:1 1 45%;padding:8px 6px;border-radius:10px;border:1px solid rgba(61,220,151,.4);background:rgba(61,220,151,.1);color:#3ddc97;font:600 11px/1 system-ui,sans-serif;cursor:pointer;transition:background .2s,transform .15s}
+  .kz-actions button:hover{background:rgba(61,220,151,.22)}
+  .kz-actions button:active{transform:scale(.95)}
+  .kz-actions button.kz-warn{border-color:rgba(255,93,143,.45);background:rgba(255,93,143,.1);color:#ff5d8f}
+  @media (max-width:720px){.kz-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:42vh}.kz-hud{font-size:11px;top:8px;left:8px}}
+</style>
+</head>
+<body>
+<canvas id="kz-gl"></canvas>
+<div class="kz-hud">лунный день <b id="kz-hud-day">20</b> · возраст <span id="kz-hud-age"></span> · видимость <span id="kz-hud-illum"></span></div>
+<aside class="kz-panel" id="kz-panel" aria-label="Регуляторы сцены">
+  <h3>Фаза и свет</h3><div id="kz-g1"></div>
+  <h3>Луна</h3><div id="kz-g2"></div>
+  <h3>Земля и космос</h3><div id="kz-g3"></div>
+  <div class="kz-actions">
+    <button id="kz-reset" type="button">Сброс</button>
+    <button id="kz-rand" type="button">Случайно</button>
+    <button id="kz-png" type="button">PNG</button>
+    <button id="kz-sound-local" type="button" aria-pressed="false">звук вкл</button>
+  </div>
+</aside>
+<script src="three.min.js"></script>
+<script src="lunar.js"></script>
+<script>
+(function () {
+  if (!window.THREE) { document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;top:40%;width:100%;text-align:center">three.js не загрузился</p>'); return; }
+  var DEF = { day: 20, sun: 1.05, earthshine: 0.16, glow: 0.8, moonScale: 1, spin: 0.05, earthSize: 1.9, atmo: 1.2, clouds: 0.55, milky: 0.85, tilt: 90, stars: 1500 };
+  var P = {}; for (var k in DEF) { P[k] = DEF[k]; }
+  var calc = window.KZLunar ? KZLunar.now() : { day: 20, ageText: '', illumText: '' };
+  P.day = calc.day;
+  var canvas = document.getElementById('kz-gl');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  if ('outputEncoding' in renderer && THREE.sRGBEncoding) { renderer.outputEncoding = THREE.sRGBEncoding; }
+  if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
+  var scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x070b18, 0.0016);
+  var camera = new THREE.PerspectiveCamera(50, 1, 0.1, 4000);
+  function tex(paint) { var c = document.createElement('canvas'); c.width = c.height = 512; var g = c.getContext('2d'); paint(g); var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+  var moonTex = tex(function (g) { g.fillStyle = '#8f8f93'; g.fillRect(0, 0, 512, 512); for (var i = 0; i < 2600; i++) { var v = 120 + Math.random() * 90; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 4) + ',.5)'; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } for (var c = 0; c < 90; c++) { var x = Math.random() * 512, y = Math.random() * 512, r = 3 + Math.random() * 26; g.fillStyle = 'rgba(70,70,76,.55)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(190,190,196,.5)'; g.beginPath(); g.arc(x - r * .25, y - r * .25, r * .7, 0, 7); g.fill(); } });
+  var earthTex = tex(function (g) { var gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#0a2a5e'); gr.addColorStop(.5, '#0d3a7a'); gr.addColorStop(1, '#0a2a5e'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); for (var i = 0; i < 46; i++) { g.fillStyle = i % 3 ? 'rgba(46,110,60,.85)' : 'rgba(120,100,60,.8)'; g.beginPath(); g.ellipse(Math.random() * 512, 90 + Math.random() * 330, 20 + Math.random() * 70, 12 + Math.random() * 40, Math.random() * 3, 0, 7); g.fill(); } g.fillStyle = 'rgba(240,248,255,.95)'; g.fillRect(0, 0, 512, 34); g.fillRect(0, 478, 512, 34); });
+  var cloudTex = tex(function (g) { g.clearRect(0, 0, 512, 512); for (var i = 0; i < 130; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.12 + Math.random() * 0.3) + ')'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 18 + Math.random() * 60, 6 + Math.random() * 16, Math.random() * 3, 0, 7); g.fill(); } });
+  var glowTex = tex(function (g) { var gr = g.createRadialGradient(256, 256, 10, 256, 256, 256); gr.addColorStop(0, 'rgba(255,244,214,.9)'); gr.addColorStop(.35, 'rgba(255,179,71,.35)'); gr.addColorStop(1, 'rgba(255,179,71,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); });
+  var moonGeo = new THREE.SphereGeometry(1, 48, 48);
+  var moonMat = new THREE.MeshStandardMaterial({ map: moonTex, bumpMap: moonTex, bumpScale: 0.02, roughness: 0.95, metalness: 0 });
+  var moon = new THREE.Mesh(moonGeo, moonMat); moon.position.set(0, 2.6, 0); scene.add(moon);
+  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.copy(moon.position); scene.add(glow);
+  var earthGeo = new THREE.SphereGeometry(1, 48, 48);
+  var earth = new THREE.Mesh(earthGeo, new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.8, metalness: 0.05 })); earth.position.set(0, -3.4, 0); scene.add(earth);
+  var clouds = new THREE.Mesh(earthGeo, new THREE.MeshLambertMaterial({ map: cloudTex, transparent: true, depthWrite: false })); clouds.position.copy(earth.position); scene.add(clouds);
+  var atmo = new THREE.Mesh(earthGeo, new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, uniforms: { c: { value: new THREE.Color(0x4dc3ff) }, p: { value: 1.2 } }, vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: 'uniform vec3 c; uniform float p; varying vec3 vN; void main(){ float i = pow(max(0.0, 0.72 - dot(vN, vec3(0.0,0.0,1.0))), 2.0) * p; gl_FragColor = vec4(c, 1.0) * i; }' })); atmo.position.copy(earth.position); scene.add(atmo);
+  var key = new THREE.DirectionalLight(0xfff2d8, 1.05); scene.add(key);
+  var rim = new THREE.DirectionalLight(0x4dc3ff, 0.6); rim.position.set(-6, 3, -8); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0x2a3550, 0x0a0d18, 0.5));
+  function points(n, spread, colors) { var pos = new Float32Array(n * 3); var col = new Float32Array(n * 3); for (var i = 0; i < n; i++) { var r = spread * (0.6 + Math.random() * 0.4); var t = Math.random() * Math.PI * 2; var ph = Math.acos(2 * Math.random() - 1); pos[i * 3] = r * Math.sin(ph) * Math.cos(t); pos[i * 3 + 1] = r * Math.cos(ph); pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(t); var c = colors[i % colors.length]; col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; } var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ size: 0.7, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false })); }
+  var stars = points(1500, 900, [[1, 1, 1], [0.75, 0.85, 1], [1, 0.85, 0.65]]); scene.add(stars);
+  var milky = points(850, 700, [[1, 0.36, 0.56], [0.3, 0.76, 1], [1, 0.7, 0.28]]); milky.rotation.z = 1.2; scene.add(milky);
+  var dust = points(200, 26, [[1, 0.7, 0.28], [0.3, 0.76, 1]]); scene.add(dust);
+  var DEFS = [
+    ['g1', 'day', 'Лунный день', 1, 30, 1], ['g1', 'sun', 'Солнце', 0, 2.5, 0.05], ['g1', 'earthshine', 'Earthshine', 0, 1, 0.01], ['g1', 'glow', 'Свечение', 0, 2, 0.05],
+    ['g2', 'moonScale', 'Масштаб', 0.4, 2.4, 0.05], ['g2', 'spin', 'Вращение', 0, 0.4, 0.01],
+    ['g3', 'earthSize', 'Размер Земли', 0.8, 3.2, 0.05], ['g3', 'atmo', 'Атмосфера', 0, 3, 0.05], ['g3', 'clouds', 'Облака', 0, 1, 0.01], ['g3', 'milky', 'Млечный Путь', 0, 1, 0.01], ['g3', 'tilt', 'Наклон пояса', 0, 180, 1], ['g3', 'stars', 'Звёзды', 0, 1500, 10]
+  ];
+  var inputs = {};
+  DEFS.forEach(function (d) {
+    var row = document.createElement('div'); row.className = 'kz-row';
+    row.innerHTML = '<label for="kz-in-' + d[1] + '">' + d[2] + '</label><output id="kz-out-' + d[1] + '"></output><input id="kz-in-' + d[1] + '" type="range" min="' + d[3] + '" max="' + d[4] + '" step="' + d[5] + '">';
+    document.getElementById(d[0]).appendChild(row);
+    var inp = row.querySelector('input'); inputs[d[1]] = inp;
+    inp.addEventListener('input', function () { P[d[1]] = parseFloat(inp.value); apply(); });
+  });
+  function syncUI() { for (var k in inputs) { inputs[k].value = P[k]; document.getElementById('kz-out-' + k).textContent = (Math.round(P[k] * 100) / 100); } }
+  function apply() {
+    var age = (P.day - 1) + 0.5; var illum = (1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2;
+    var ang = 2 * Math.PI * age / 29.530588853;
+    key.position.set(Math.cos(ang) * 10, 4 + Math.sin(ang) * 3, Math.sin(ang) * 10);
+    key.intensity = P.sun; rim.intensity = 0.35 + P.earthshine * 1.4;
+    moon.scale.setScalar(P.moonScale); glow.scale.setScalar(P.moonScale * (4 + P.glow * 3)); glow.material.opacity = 0.35 + P.glow * 0.4;
+    earth.scale.setScalar(P.earthSize); clouds.scale.setScalar(P.earthSize * 1.015); atmo.scale.setScalar(P.earthSize * 1.06);
+    clouds.material.opacity = P.clouds; atmo.material.uniforms.p.value = P.atmo;
+    milky.material.opacity = P.milky; milky.rotation.z = P.tilt * Math.PI / 180;
+    stars.geometry.setDrawRange(0, Math.floor(P.stars));
+    document.getElementById('kz-hud-day').textContent = P.day;
+    document.getElementById('kz-hud-age').textContent = Math.floor(age) + 'д ' + Math.floor((age % 1) * 24) + 'ч';
+    document.getElementById('kz-hud-illum').textContent = (illum * 100).toFixed(2).replace('.', ',') + ' %';
+    syncUI();
+  }
+  var theta = 0.5, phi = 1.25, dist = 12, tTheta = theta, tPhi = phi, tDist = dist, lastDrag = 0;
+  var pointers = {}; var pinch = 0;
+  canvas.addEventListener('pointerdown', function (e) { pointers[e.pointerId] = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); lastDrag = performance.now(); if (Object.keys(pointers).length === 2) { var ps = Object.values(pointers); pinch = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]); } startAudio(); });
+  canvas.addEventListener('pointermove', function (e) { if (!pointers[e.pointerId]) { return; } var prev = pointers[e.pointerId]; pointers[e.pointerId] = [e.clientX, e.clientY]; lastDrag = performance.now(); var ids = Object.keys(pointers); if (ids.length === 1) { tTheta -= (e.clientX - prev[0]) * 0.005; tPhi = Math.max(0.25, Math.min(2.6, tPhi - (e.clientX - prev[1]) * 0.000 + (e.clientY - prev[1]) * 0.005)); } else if (ids.length === 2) { var ps = Object.values(pointers); var d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]); tDist = Math.max(5, Math.min(40, tDist - (d - pinch) * 0.03)); pinch = d; } });
+  function up(e) { delete pointers[e.pointerId]; }
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); tDist = Math.max(5, Math.min(40, tDist + e.deltaY * 0.01)); lastDrag = performance.now(); }, { passive: false });
+  function fit() { var w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', fit); fit();
+  var muted = false, actx = null, master = null;
+  function startAudio() { if (actx || muted) { return; } try { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 0.05; master.connect(actx.destination); var o1 = actx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 55; var o2 = actx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 82.5; var g2 = actx.createGain(); g2.gain.value = 0.4; o2.connect(g2); g2.connect(master); o1.connect(master); var lfo = actx.createOscillator(); lfo.frequency.value = 0.07; var lg = actx.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(master.gain); o1.start(); o2.start(); lfo.start(); } catch (e) {} }
+  function setMuted(m) { muted = m; if (master) { master.gain.value = m ? 0 : 0.05; } var b = document.getElementById('kz-sound-local'); b.textContent = m ? 'звук выкл' : 'звук вкл'; b.setAttribute('aria-pressed', m); b.classList.toggle('kz-warn', m); }
+  document.getElementById('kz-sound-local').addEventListener('click', function () { setMuted(!muted); startAudio(); try { parent.postMessage({ type: 'kz-sound-state', muted: muted }, '*'); } catch (e) {} });
+  window.addEventListener('message', function (e) { var m = e.data || {}; if (m.type === 'kz-sound') { setMuted(!!m.muted); if (!muted) { startAudio(); } } if (m.type === 'kz-day' && m.day) { P.day = m.day; apply(); } });
+  document.getElementById('kz-reset').addEventListener('click', function () { for (var k in DEF) { P[k] = DEF[k]; } P.day = calc.day; apply(); });
+  document.getElementById('kz-rand').addEventListener('click', function () { DEFS.forEach(function (d) { if (d[1] === 'day') { return; } P[d[1]] = d[3] + Math.random() * (d[4] - d[3]); }); apply(); });
+  document.getElementById('kz-png').addEventListener('click', function () { renderer.render(scene, camera); var a = document.createElement('a'); a.download = 'lunoxod-day-' + P.day + '.png'; a.href = canvas.toDataURL('image/png'); a.click(); });
+  var raf = 0;
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    if (performance.now() - lastDrag > 3000) { tTheta += 0.0004; }
+    theta += (tTheta - theta) * 0.08; phi += (tPhi - phi) * 0.08; dist += (tDist - dist) * 0.08;
+    camera.position.set(dist * Math.sin(phi) * Math.cos(theta), dist * Math.cos(phi) + 1.2, dist * Math.sin(phi) * Math.sin(theta));
+    camera.lookAt(0, 0.4, 0);
+    moon.rotation.y += P.spin * 0.02; clouds.rotation.y += P.spin * 0.026; stars.rotation.y += 0.00005; dust.rotation.y -= 0.0004;
+    glow.material.opacity = (0.35 + P.glow * 0.4) * (0.92 + 0.08 * Math.sin(t * 0.00044));
+    renderer.render(scene, camera);
+  }
+  apply(); loop(0);
+  window.addEventListener('pagehide', function () { cancelAnimationFrame(raf); if (actx) { actx.close(); } });
+})();
+</script>
+<!-- kz-unify -->
+<script src="unify.js"></script>
+</body>
+</html>
