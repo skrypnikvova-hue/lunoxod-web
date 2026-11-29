@@ -1,192 +1,81 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LunoXod · Луна над Землёй</title>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LunoXod · Луна над Землёй — сцена и библиотека</title>
+<link rel="stylesheet" href="unify.css">
 <style>
-:root{--space:#0b1026;--deep:#04060d;--amber:#ffb347;--magenta:#ff4d8d;--cool:#4dc3ff;--acid:#7cff6b;--ink:#f2ead8;--dim:#9aa3c0}
-*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
-canvas#scene{position:fixed;inset:0;display:block;touch-action:none}
-#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(120% 95% at 50% 42%,transparent 55%,rgba(0,0,5,.6) 100%)}
-#grain{position:fixed;inset:0;opacity:.06;pointer-events:none;z-index:3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E")}
-#top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(180deg,rgba(4,6,13,.85),transparent);z-index:5}
-#top h1{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600}
-#read{color:var(--dim);font-size:12.5px;flex:1;text-align:center}#read b{color:var(--ink)}
-#mute{background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.45);color:var(--amber);border-radius:999px;padding:6px 14px;cursor:pointer;font-size:13px}
-#mute:hover{background:rgba(255,77,141,.18);border-color:var(--magenta);color:var(--magenta)}
-#panel{position:fixed;right:14px;top:64px;bottom:14px;width:272px;z-index:5;background:rgba(11,16,38,.86);border:1px solid rgba(77,195,255,.25);border-radius:14px;padding:14px;overflow-y:auto;backdrop-filter:blur(8px)}
-#panel h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--cool);margin:10px 0 6px}#panel h2:first-child{margin-top:0}
-.ctl{margin:8px 0}.ctl label{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:3px}.ctl label output{color:var(--amber)}
-select{width:100%;background:rgba(77,195,255,.1);border:1px solid rgba(77,195,255,.4);color:var(--ink);border-radius:8px;padding:7px;font-size:13px}
-input[type=range]{width:100%;height:4px;-webkit-appearance:none;background:linear-gradient(90deg,var(--cool),var(--magenta));border-radius:2px;outline:none}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--amber);border:2px solid var(--deep);cursor:pointer}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.tgl,.btn{flex:1;background:rgba(77,195,255,.1);border:1px solid rgba(77,195,255,.35);color:var(--cool);border-radius:8px;padding:7px 6px;font-size:12px;cursor:pointer;text-align:center}
-.tgl[aria-pressed=true]{background:rgba(124,255,107,.15);border-color:var(--acid);color:var(--acid)}
-.btn{background:rgba(255,179,71,.12);border-color:rgba(255,179,71,.45);color:var(--amber)}
-.btn:hover{background:rgba(255,77,141,.18);border-color:var(--magenta);color:var(--magenta)}
-#prov{font-size:11.5px;color:var(--dim);border-top:1px solid rgba(77,195,255,.2);margin-top:10px;padding-top:8px}#prov b{color:var(--acid)}
-#hint{position:fixed;left:16px;bottom:12px;color:var(--dim);font-size:12px;z-index:4}
-#panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-track{background:var(--space);border-radius:4px}
-#panel::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--amber),var(--magenta));border-radius:4px}
-#panel::-webkit-scrollbar-thumb:hover{background:var(--magenta)}
-@media(max-width:760px){#panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;max-height:44vh}#read{display:none}#hint{bottom:auto;top:52px}}
-</style></head><body>
-<canvas id="scene"></canvas>
-<div id="vignette"></div><div id="grain"></div>
-<header id="top"><h1>LunoXod · Луна над Землёй</h1><div id="read"></div><button id="mute" aria-pressed="false">🔊 звук</button><a href="./library/" style="margin-left:auto;color:#ffb347;border:1px solid rgba(255,179,71,.45);border-radius:8px;padding:6px 12px;font-size:12.5px;text-decoration:none;background:rgba(255,179,71,.12);white-space:nowrap">📚 библиотека лунных дней</a></header>
-<aside id="panel">
-<h2>Сцена</h2>
-<div class="ctl"><label>Пресет</label><select id="cPreset"><option value="portrait">Как на ориентире</option><option value="orbit">Орбита Земли</option><option value="deep">Глубокий космос</option><option value="sunset">Закатный горизонт</option><option value="macro">Макро-луна</option></select></div>
-<h2>Фаза и свет</h2>
-<div class="ctl"><label>Лунный день <output id="oPhase"></output></label><input id="cPhase" type="range" min="0" max="29.53" step="0.01" value="14.2"></div>
-<div class="ctl"><label>Солнце <output id="oSun"></output></label><input id="cSun" type="range" min="0.4" max="1.6" step="0.01" value="1.05"></div>
-<div class="ctl"><label>Earthshine <output id="oEarthshine"></output></label><input id="cEarthshine" type="range" min="0" max="0.6" step="0.01" value="0.16"></div>
-<div class="ctl"><label>Свечение <output id="oGlow"></output></label><input id="cGlow" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
-<h2>Луна</h2>
-<div class="ctl"><label>Масштаб <output id="oMoonScale"></output></label><input id="cMoonScale" type="range" min="0.4" max="1.8" step="0.01" value="1.0"></div>
-<div class="ctl"><label>Вращение <output id="oSpin"></output></label><input id="cSpin" type="range" min="0" max="0.6" step="0.005" value="0.05"></div>
-<h2>Земля и космос</h2>
-<div class="ctl"><label>Размер Земли <output id="oEarthSize"></output></label><input id="cEarthSize" type="range" min="0.6" max="2.6" step="0.01" value="1.9"></div>
-<div class="ctl"><label>Атмосфера <output id="oAtmo"></output></label><input id="cAtmo" type="range" min="0" max="2" step="0.01" value="1.2"></div>
-<div class="ctl"><label>Облака <output id="oClouds"></output></label><input id="cClouds" type="range" min="0" max="1" step="0.01" value="0.55"></div>
-<div class="ctl"><label>Млечный Путь <output id="oBand"></output></label><input id="cBand" type="range" min="0" max="1" step="0.01" value="0.85"></div>
-<div class="ctl"><label>Наклон пояса <output id="oTilt"></output></label><input id="cTilt" type="range" min="0" max="90" step="1" value="90"></div>
-<div class="ctl"><label>Звёзды <output id="oStars"></output></label><input id="cStars" type="range" min="0" max="2600" step="10" value="1500"></div>
-<div class="ctl"><label>Zoom <output id="oZoom"></output></label><input id="cZoom" type="range" min="0.6" max="2.2" step="0.01" value="1.0"></div>
-<div class="row"><button class="tgl" id="tGrid" aria-pressed="false">сетка</button><button class="tgl" id="tLabels" aria-pressed="true">подписи</button></div>
-<div class="row"><button class="btn" id="bReset">сброс</button><button class="btn" id="bRand">случай</button><button class="btn" id="bPng">PNG</button></div>
-<div id="prov"><b>Паспорт изображения.</b> Композиция, свет и рендер — оригинальные, karusel-znaniy. Текстуры Луны и Земли — производные NASA (LRO / Blue Marble), общественное достояние. Звёздное поле и Млечный Путь — процедурные, наши. Ориентир использован только как арт-дирекция; пиксели не копировались.</div>
-</aside>
-<div id="hint">тяни — параллакс и поворот Луны · колесо/щипок — zoom</div>
+  html, body { height: 100%; margin: 0; background: #070b18; color: #f2ead8; font-family: system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(60% 45% at 18% 0%, rgba(77,195,255,.14), transparent 60%), radial-gradient(50% 40% at 85% 10%, rgba(255,93,143,.12), transparent 60%), radial-gradient(70% 60% at 50% 100%, rgba(255,179,71,.1), transparent 65%), #070b18; }
+  .kz-shell-nav { position: relative; inset: auto; z-index: 5; }
+  main { position: relative; min-height: 0; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .35s ease; background: #070b18; }
+  iframe.kz-live { opacity: 1; pointer-events: auto; }
+  footer { padding: 8px 18px; border-top: 1px solid rgba(154,163,192,.18); color: #9aa3c0; font: 500 12px/1.4 system-ui, sans-serif; display: flex; gap: 16px; flex-wrap: wrap; background: rgba(13,18,32,.9); }
+  footer b { color: #ffb347; font-weight: 600; }
+  #kz-sound[aria-pressed="true"] { border-color: rgba(255,93,143,.5); background: rgba(255,93,143,.12); color: #ff5d8f; }
+  @media (max-width: 720px) { footer { font-size: 11px; gap: 8px; } }
+</style>
+</head>
+<body>
+<nav class="kz-nav kz-shell-nav" aria-label="Навигация LunoXod">
+  <a class="kz-brand" href="./">LunoXod</a>
+  <span class="kz-tabs" role="tablist">
+    <button class="kz-tab kz-on" id="tab-scene" role="tab" aria-selected="true" type="button">Сцена</button>
+    <button class="kz-tab" id="tab-library" role="tab" aria-selected="false" type="button">Библиотека</button>
+  </span>
+  <span class="kz-chip" id="kz-chip"></span>
+  <button class="kz-btn" id="kz-today" type="button" title="Вернуться к сегодняшнему лунному дню">Сегодня</button>
+  <button class="kz-btn" id="kz-sound" type="button" aria-pressed="false" title="Выключить или включить звук сцены">звук вкл</button>
+</nav>
+<main>
+  <iframe id="frame-scene" class="kz-live" src="scene.html" title="Сцена: Луна над Землёй"></iframe>
+  <iframe id="frame-library" data-src="library/index.html" title="Библиотека лунных дней"></iframe>
+</main>
+<footer><span><b>тяни</b> — параллакс и поворот Луны</span><span><b>колесо/щипок</b> — zoom</span><span><b>Сцена ↔ Библиотека</b> — один лунный день на обоих экранах</span><span id="kz-foot-day"></span></footer>
+<script src="lunar.js"></script>
 <script>
-(function(){
-"use strict";
-var SYN=29.530588853,TAU=Math.PI*2;
-var S={age:14.2,sun:1.05,earthshine:0.16,glow:0.8,moonScale:1.0,spin:0.05,earthSize:1.9,atmo:1.2,clouds:0.55,band:0.85,tilt:90,stars:1500,zoom:1.0,grid:false,labels:true,muted:false,preset:'portrait'};
-var cv=document.getElementById('scene'),ctx=cv.getContext('2d');
-var W=0,H=0,DPR=1;
-var par={x:0,y:0,tx:0,ty:0},zoom={v:1,t:1},moonRot=0,drag=null,pinch=0,lastAct=0;
-function img(src,fb){var i=new Image();i.src=src;i.onerror=function(){i.src=fb().toDataURL();};return i;}
-function procMoon(){var c=document.createElement('canvas');c.width=c.height=512;var g=c.getContext('2d');g.fillStyle='#9a9a9e';g.fillRect(0,0,512,512);
- for(var i=0;i<3000;i++){var v=130+Math.random()*80|0;g.fillStyle='rgba('+v+','+v+','+(v+4)+',0.5)';g.beginPath();g.arc(Math.random()*512,Math.random()*512,Math.random()*8+0.5,0,7);g.fill();}
- for(var j=0;j<80;j++){var x=Math.random()*512,y=Math.random()*512,r=Math.random()*24+5;g.fillStyle='rgba(72,72,80,0.35)';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle='rgba(215,215,220,0.4)';g.lineWidth=1.5;g.beginPath();g.arc(x,y,r,0,7);g.stroke();}
- return c;}
-function procEarth(){var c=document.createElement('canvas');c.width=c.height=512;var g=c.getContext('2d');g.fillStyle='#123a6b';g.fillRect(0,0,512,512);
- for(var i=0;i<240;i++){g.fillStyle='rgba('+(40+Math.random()*60|0)+','+(90+Math.random()*60|0)+','+(50+Math.random()*40|0)+',0.7)';g.beginPath();g.ellipse(Math.random()*512,Math.random()*512,Math.random()*60+10,Math.random()*30+6,Math.random()*3,0,7);g.fill();}
- for(var j=0;j<380;j++){g.fillStyle='rgba(255,255,255,'+(0.1+Math.random()*0.35)+')';g.beginPath();g.ellipse(Math.random()*512,Math.random()*512,Math.random()*40+8,Math.random()*8+2,Math.random()*3,0,7);g.fill();}
- return c;}
-function procClouds(){var c=document.createElement('canvas');c.width=c.height=512;var g=c.getContext('2d');for(var i=0;i<460;i++){g.fillStyle='rgba(255,255,255,'+(0.06+Math.random()*0.3)+')';g.beginPath();g.ellipse(Math.random()*512,Math.random()*512,Math.random()*46+8,Math.random()*9+2,Math.random()*3,0,7);g.fill();}return c;}
-var moonImg=img('moon.jpg',procMoon),earthImg=img('earth.jpg',procEarth),cloudImg=img('clouds.png',procClouds);
-var starCv=document.createElement('canvas'),starKey='';
-function buildStars(){var key=[W,H,S.stars,S.band,S.tilt].join('|');if(key===starKey)return;starKey=key;
- starCv.width=W;starCv.height=H;var g=starCv.getContext('2d');g.clearRect(0,0,W,H);
- var tilt=S.tilt*Math.PI/180,cx=W/2,cy=H/2;
- g.save();g.translate(cx,cy);g.rotate(tilt-Math.PI/2);
- var bw=Math.min(W,H)*0.34;
- var grad=g.createLinearGradient(0,-bw,0,bw);grad.addColorStop(0,'rgba(20,30,70,0)');grad.addColorStop(0.5,'rgba(70,90,160,'+(0.22*S.band)+')');grad.addColorStop(1,'rgba(20,30,70,0)');
- g.fillStyle=grad;g.fillRect(-Math.max(W,H),-bw,Math.max(W,H)*2,bw*2);
- for(var b=0;b<S.stars*0.5*S.band;b++){var y=(Math.random()+Math.random()+Math.random()-1.5)*bw*0.6;var x=(Math.random()-0.5)*Math.max(W,H)*2;var a=0.2+Math.random()*0.6;g.fillStyle='rgba(210,225,255,'+a+')';g.fillRect(x,y,1,1);}
- g.restore();
- for(var i=0;i<S.stars;i++){var x=Math.random()*W,y=Math.random()*H,r=Math.random()<0.9?1:1.8;var t=Math.random();
-   var col=t<0.72?'255,255,255':(t<0.86?'207,228,255':(t<0.95?'255,217,160':'255,150,190'));
-   g.fillStyle='rgba('+col+','+(0.25+Math.random()*0.75)+')';g.beginPath();g.arc(x,y,r*0.7,0,7);g.fill();}}
-var litCv=document.createElement('canvas'),litKey='';
-function buildLit(r,phase){var key=r+'|'+phase.toFixed(3);if(key===litKey)return litCv;litKey=key;
- var d=Math.ceil(r*2)+4;litCv.width=d;litCv.height=d;var g=litCv.getContext('2d');g.clearRect(0,0,d,d);
- g.save();g.translate(d/2,d/2);g.drawImage(moonImg,-r,-r,r*2,r*2);
- var side=Math.sin(phase)>=0?1:-1,t=Math.cos(phase);
- g.globalCompositeOperation='destination-in';
- try{g.filter='blur(1.5px)';}catch(e){}
- g.beginPath();g.arc(0,0,r,-Math.PI/2,Math.PI/2,side<0);
- g.ellipse(0,0,Math.max(0.001,r*Math.abs(t)),r,0,Math.PI/2,-Math.PI/2,(t*side>0));
- g.closePath();g.fillStyle='#fff';g.fill();g.filter='none';g.restore();return litCv;}
-var PRESETS={
- portrait:{mx:0.5,my:0.30,mr:0.235,ex:0.5,ey:1.62,er:1.9,band:0.85,tilt:90,stars:1500,atmo:1.2,clouds:0.55,bg:['#0a1230','#04060d']},
- orbit:{mx:0.66,my:0.34,mr:0.17,ex:0.18,ey:1.35,er:1.35,band:0.6,tilt:25,stars:1300,atmo:1.1,clouds:0.5,bg:['#1a1030','#04060d']},
- deep:{mx:0.70,my:0.42,mr:0.20,ex:-0.35,ey:0.9,er:1.1,band:1.0,tilt:35,stars:2400,atmo:0.7,clouds:0.35,bg:['#0a0f22','#000000']},
- sunset:{mx:0.5,my:0.36,mr:0.26,ex:0.5,ey:2.6,er:1.9,band:0.15,tilt:0,stars:400,atmo:0,clouds:0,bg:['#3a1c5e','#0b1026']},
- macro:{mx:0.5,my:0.46,mr:0.42,ex:0.5,ey:2.6,er:1.9,band:0.2,tilt:0,stars:250,atmo:0,clouds:0,bg:['#0a0f22','#000000']}
-};
-function layout(){var p=PRESETS[S.preset],m=Math.min(W,H);
- return {mx:W*p.mx+par.x*0.5,my:H*p.my+par.y*0.5,mr:m*p.mr*S.moonScale*zoom.v,
-   ex:W*p.ex+par.x*0.8,ey:H*p.ey+par.y*0.8,er:m*p.er*S.earthSize*zoom.v*0.5+W*0.0,
-   bg:p.bg};}
-function illum(){return (1-Math.cos(S.age/SYN*TAU))/2;}
-function readout(){var il=illum(),day=Math.floor(S.age)+1,h=Math.floor((S.age%1)*24),mi=Math.floor(((S.age%1)*24%1)*60);
- document.getElementById('read').innerHTML='лунный день <b>'+day+'</b> · возраст <b>'+Math.floor(S.age)+'д '+h+'ч '+mi+'м</b> · видимость <b>'+(il*100).toFixed(2).replace('.',',')+' %</b>';
- document.getElementById('oPhase').value=day;}
-function draw(t){
- var L=layout();
- var bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,L.bg[0]);bg.addColorStop(1,L.bg[1]);
- ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
- if(S.preset==='sunset'){var sg=ctx.createRadialGradient(W/2,H*1.05,10,W/2,H*1.05,H*0.9);sg.addColorStop(0,'rgba(255,140,66,0.75)');sg.addColorStop(0.4,'rgba(255,77,141,0.35)');sg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);}
- buildStars();
- ctx.drawImage(starCv,par.x*0.2,par.y*0.2);
- var tw=6;for(var i=0;i<tw;i++){var sx=(Math.sin(i*12.9898)*43758.5453)%1,sy=(Math.sin(i*78.233)*12543.21)%1;sx=Math.abs(sx)*W;sy=Math.abs(sy)*H;var a=0.3+0.5*Math.abs(Math.sin(t*0.8+i*2.1));ctx.fillStyle='rgba(255,255,255,'+a+')';ctx.beginPath();ctx.arc(sx+par.x*0.2,sy+par.y*0.2,1.4,0,7);ctx.fill();}
- if(L.er>0&&S.preset!=='sunset'&&S.preset!=='macro'){
-   var ex=L.ex,ey=L.ey,er=L.er;
-   var ag=ctx.createRadialGradient(ex,ey,er*0.96,ex,ey,er*1.14);ag.addColorStop(0,'rgba(90,170,255,'+(0.55*S.atmo)+')');ag.addColorStop(0.5,'rgba(60,130,255,'+(0.28*S.atmo)+')');ag.addColorStop(1,'rgba(0,0,0,0)');
-   ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=ag;ctx.beginPath();ctx.arc(ex,ey,er*1.14,0,7);ctx.fill();ctx.restore();
-   ctx.save();ctx.beginPath();ctx.arc(ex,ey,er,0,7);ctx.clip();
-   ctx.save();ctx.translate(ex,ey);ctx.rotate(t*0.004);ctx.drawImage(earthImg,-er,-er,er*2,er*2);ctx.restore();
-   if(S.clouds>0){ctx.save();ctx.globalAlpha=S.clouds;ctx.globalCompositeOperation='screen';ctx.translate(ex,ey);ctx.rotate(-t*0.006);ctx.drawImage(cloudImg,-er*1.05,-er*1.05,er*2.1,er*2.1);ctx.restore();}
-   var eg=ctx.createRadialGradient(ex,ey-er*0.35,er*0.2,ex,ey,er);eg.addColorStop(0,'rgba(255,255,255,0.10)');eg.addColorStop(0.75,'rgba(0,0,0,0)');eg.addColorStop(1,'rgba(0,0,10,0.55)');
-   ctx.fillStyle=eg;ctx.fillRect(ex-er,ey-er,er*2,er*2);ctx.restore();}
- var mx=L.mx,my=L.my,mr=L.mr;
- if(S.glow>0){var hg=ctx.createRadialGradient(mx,my,mr*0.6,mx,my,mr*(1.7+0.6*S.glow));hg.addColorStop(0,'rgba(255,235,200,'+(0.30*S.glow*illum()+0.06)+')');hg.addColorStop(0.5,'rgba(255,179,71,'+(0.12*S.glow)+')');hg.addColorStop(1,'rgba(0,0,0,0)');
-   ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=hg;ctx.beginPath();ctx.arc(mx,my,mr*(1.7+0.6*S.glow),0,7);ctx.fill();ctx.restore();}
- ctx.save();ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.clip();
- ctx.save();ctx.translate(mx,my);ctx.rotate(moonRot);ctx.drawImage(moonImg,-mr,-mr,mr*2,mr*2);ctx.restore();
- var dim=0.10+S.earthshine*0.9;ctx.fillStyle='rgba(16,22,48,'+(1-dim)+')';ctx.fillRect(mx-mr,my-mr,mr*2,mr*2);
- var phase=S.age/SYN*TAU;var lit=buildLit(Math.round(mr),phase);
- ctx.save();ctx.globalAlpha=Math.min(1,S.sun);ctx.drawImage(lit,mx-lit.width/2,my-lit.height/2);ctx.restore();
- var lg=ctx.createRadialGradient(mx,my,mr*0.55,mx,my,mr);lg.addColorStop(0,'rgba(0,0,0,0)');lg.addColorStop(1,'rgba(0,0,8,0.5)');ctx.fillStyle=lg;ctx.fillRect(mx-mr,my-mr,mr*2,mr*2);
- ctx.restore();
- if(S.grid){ctx.save();ctx.strokeStyle='rgba(77,195,255,0.25)';ctx.lineWidth=1;for(var g=1;g<=4;g++){ctx.beginPath();ctx.arc(mx,my,mr*g/4,0,7);ctx.stroke();}ctx.beginPath();ctx.moveTo(mx-mr*1.3,my);ctx.lineTo(mx+mr*1.3,my);ctx.moveTo(mx,my-mr*1.3);ctx.lineTo(mx,my+mr*1.3);ctx.stroke();ctx.restore();}
- if(S.labels){ctx.save();ctx.fillStyle='rgba(242,234,216,0.75)';ctx.font='12px "Segoe UI",sans-serif';ctx.fillText('Луна · '+ (illum()*100).toFixed(0)+'%',mx-mr,my-mr-10);if(L.er>0&&S.preset!=='sunset'&&S.preset!=='macro')ctx.fillText('Земля · лимб',Math.max(12,L.ex-L.er*0.5),H-40);ctx.restore();}
-}
-function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);starKey='';}
-window.addEventListener('resize',resize);resize();
-function bind(id,key,fmt){var el=document.getElementById(id),out=document.getElementById('o'+id.slice(1));
- function f(){S[key]=parseFloat(el.value);if(out)out.value=fmt?fmt(S[key]):S[key];if(key==='age')readout();if(key==='stars'||key==='band'||key==='tilt')starKey='';if(key==='zoom')zoom.t=S.zoom;}
- el.addEventListener('input',f);f();return el;}
-var ePhase=bind('cPhase','age');bind('cSun','sun');bind('cEarthshine','earthshine');bind('cGlow','glow');
-bind('cMoonScale','moonScale');bind('cSpin','spin');bind('cEarthSize','earthSize');bind('cAtmo','atmo');bind('cClouds','clouds');
-bind('cBand','band');bind('cTilt','tilt',function(v){return v|0;});bind('cStars','stars',function(v){return v|0;});bind('cZoom','zoom');
-function applyPreset(n){S.preset=n;var p=PRESETS[n];var set={cBand:p.band,cTilt:p.tilt,cStars:p.stars,cAtmo:p.atmo,cClouds:p.clouds,cEarthSize:p.er};
- for(var k in set){var el=document.getElementById(k);el.value=set[k];el.dispatchEvent(new Event('input'));}starKey='';}
-document.getElementById('cPreset').addEventListener('change',function(e){applyPreset(e.target.value);});
-function toggle(id,key){var b=document.getElementById(id);b.addEventListener('click',function(){S[key]=!S[key];b.setAttribute('aria-pressed',S[key]);});}
-toggle('tGrid','grid');toggle('tLabels','labels');
-document.getElementById('bReset').addEventListener('click',function(){document.getElementById('cPreset').value='portrait';applyPreset('portrait');
- var def={cPhase:14.2,cSun:1.05,cEarthshine:0.16,cGlow:0.8,cMoonScale:1.0,cSpin:0.05,cZoom:1.0};
- for(var k in def){var el=document.getElementById(k);el.value=def[k];el.dispatchEvent(new Event('input'));}par.tx=0;par.ty=0;moonRot=0;});
-document.getElementById('bRand').addEventListener('click',function(){var ns=['portrait','orbit','deep','sunset','macro'];var n=ns[Math.random()*5|0];
- document.getElementById('cPreset').value=n;applyPreset(n);
- var el=document.getElementById('cPhase');el.value=(Math.random()*29.53).toFixed(2);el.dispatchEvent(new Event('input'));
- var g=document.getElementById('cGlow');g.value=(0.3+Math.random()).toFixed(2);g.dispatchEvent(new Event('input'));});
-document.getElementById('bPng').addEventListener('click',function(){var a=document.createElement('a');a.download='lunoxod-moon.png';a.href=cv.toDataURL('image/png');a.click();});
-var audio=null,gain=null;
-function startAudio(){if(audio||S.muted)return;try{audio=new (window.AudioContext||window.webkitAudioContext)();gain=audio.createGain();gain.gain.value=0.045;gain.connect(audio.destination);
- var o1=audio.createOscillator();o1.frequency.value=55;var o2=audio.createOscillator();o2.frequency.value=82.5;o2.detune.value=6;
- var lfo=audio.createOscillator();lfo.frequency.value=0.07;var lg=audio.createGain();lg.gain.value=0.02;lfo.connect(lg);lg.connect(gain.gain);
- o1.connect(gain);o2.connect(gain);o1.start();o2.start();lfo.start();}catch(e){}}
-var mb=document.getElementById('mute');
-mb.addEventListener('click',function(){S.muted=!S.muted;mb.setAttribute('aria-pressed',S.muted);mb.textContent=S.muted?'🔇 тихо':'🔊 звук';if(gain)gain.gain.value=S.muted?0:0.045;if(!S.muted)startAudio();});
-cv.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY};lastAct=performance.now();startAudio();cv.setPointerCapture(e.pointerId);});
-cv.addEventListener('pointermove',function(e){if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- par.tx=Math.max(-60,Math.min(60,par.tx+dx*0.35));par.ty=Math.max(-40,Math.min(40,par.ty+dy*0.35));moonRot+=dx*0.0016;drag={x:e.clientX,y:e.clientY};lastAct=performance.now();});
-cv.addEventListener('pointerup',function(){drag=null;});
-cv.addEventListener('wheel',function(e){e.preventDefault();zoom.t=Math.max(0.6,Math.min(2.2,zoom.t-e.deltaY*0.0012));var el=document.getElementById('cZoom');el.value=zoom.t;el.dispatchEvent(new Event('input'));lastAct=performance.now();},{passive:false});
-cv.addEventListener('touchmove',function(e){if(e.touches.length===2){var dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY;var d=Math.sqrt(dx*dx+dy*dy);if(pinch)zoom.t=Math.max(0.6,Math.min(2.2,zoom.t+(d-pinch)*0.004));pinch=d;}},{passive:true});
-cv.addEventListener('touchend',function(){pinch=0;});
-window.LunoSetPhase=function(ageDays){S.age=Math.max(0,Math.min(SYN,ageDays));ePhase.value=S.age;readout();};
-window.LunoSetPreset=function(n){if(PRESETS[n]){document.getElementById('cPreset').value=n;applyPreset(n);}};
-readout();
-var t0=performance.now();
-function loop(now){requestAnimationFrame(loop);var t=(now-t0)/1000;
- if(now-lastAct>3000){par.tx*=0.98;par.ty*=0.98;moonRot+=S.spin*0.002;}
- par.x+=(par.tx-par.x)*0.08;par.y+=(par.ty-par.y)*0.08;zoom.v+=(zoom.t-zoom.v)*0.1;
- draw(t);}
-requestAnimationFrame(loop);
+(function () {
+  var KEY = 'kz.lunar.v1';
+  var calc = KZLunar.now();
+  function readState() { try { return JSON.parse(localStorage.getItem(KEY)) || { mode: 'auto' }; } catch (e) { return { mode: 'auto' }; } }
+  var state = readState();
+  var params = new URLSearchParams(location.search);
+  if (params.get('day')) { state = { mode: 'manual', day: parseInt(params.get('day'), 10) }; }
+  function effDay() { return (state.mode === 'manual' && state.day) ? state.day : calc.day; }
+  var chip = document.getElementById('kz-chip');
+  var foot = document.getElementById('kz-foot-day');
+  function paint() { chip.textContent = 'лунный день ' + effDay() + ' · ' + calc.phase + ' · Луна в ' + calc.sign; foot.textContent = 'сегодня по калькулятору: день ' + calc.day + ' · возраст ' + calc.ageText + ' · видимость ' + calc.illumText; }
+  var fs = document.getElementById('frame-scene'), fl = document.getElementById('frame-library');
+  var ts = document.getElementById('tab-scene'), tl = document.getElementById('tab-library');
+  function send() { var m = { type: 'kz-day', day: effDay(), mode: state.mode }; try { fs.contentWindow.postMessage(m, '*'); if (fl.contentWindow) { fl.contentWindow.postMessage(m, '*'); } } catch (e) {} }
+  function show(view) {
+    var lib = view === 'library';
+    if (lib && !fl.src) { fl.src = fl.getAttribute('data-src'); }
+    fl.classList.toggle('kz-live', lib); fs.classList.toggle('kz-live', !lib);
+    tl.classList.toggle('kz-on', lib); ts.classList.toggle('kz-on', !lib);
+    tl.setAttribute('aria-selected', lib); ts.setAttribute('aria-selected', !lib);
+    if (location.hash !== (lib ? '#library' : '#scene')) { history.replaceState(null, '', lib ? '#library' : '#scene'); }
+    setTimeout(send, 120);
+  }
+  ts.addEventListener('click', function () { show('scene'); });
+  tl.addEventListener('click', function () { show('library'); });
+  window.addEventListener('hashchange', function () { show(location.hash === '#library' ? 'library' : 'scene'); });
+  document.getElementById('kz-today').addEventListener('click', function () { state = { mode: 'auto' }; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} paint(); send(); });
+  var sound = document.getElementById('kz-sound'); var muted = false;
+  sound.addEventListener('click', function () { muted = !muted; sound.setAttribute('aria-pressed', muted); sound.textContent = muted ? 'звук выкл' : 'звук вкл'; try { fs.contentWindow.postMessage({ type: 'kz-sound', muted: muted }, '*'); } catch (e) {} });
+  window.addEventListener('message', function (e) {
+    var m = e.data || {};
+    if (m.type === 'kz-day') { state = { mode: m.mode, day: m.day }; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) {} paint(); var other = (e.source === fs.contentWindow) ? fl : fs; try { if (other.contentWindow) { other.contentWindow.postMessage(m, '*'); } } catch (err) {} }
+    if (m.type === 'kz-nav') { show(m.view); }
+    if (m.type === 'kz-sound-state') { muted = !!m.muted; sound.setAttribute('aria-pressed', muted); sound.textContent = muted ? 'звук выкл' : 'звук вкл'; }
+  });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) { state = readState(); paint(); send(); } });
+  fs.addEventListener('load', send); fl.addEventListener('load', send);
+  paint(); show(params.get('view') === 'library' || location.hash === '#library' ? 'library' : 'scene');
 })();
-</script></body></html>
+</script>
+</body>
+</html>
