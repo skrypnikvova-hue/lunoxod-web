@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LunoXod · Луна</title>
+<title>LunoXod · Луна над горизонтом</title>
 <link rel="stylesheet" href="unify.css">
 <style>
   html,body{height:100%;margin:0;overflow:hidden;background:#04060f;color:#f2ead8;font-family:system-ui,sans-serif}
-  #kz-gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-  #kz-gl:active{cursor:grabbing}
-  #kz-grade{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2,4,10,.6) 100%);mix-blend-mode:multiply}
+  #kz-sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #kz-sky:active{cursor:grabbing}
+  #kz-grade{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(120% 90% at 50% 42%, transparent 55%, rgba(2,4,10,.62) 100%);mix-blend-mode:multiply}
   #kz-grain{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.06;mix-blend-mode:overlay}
   #kz-load{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:#04060f;color:#9aa3c0;font:600 14px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;transition:opacity .6s}
   .kz-hud{position:fixed;top:12px;left:14px;z-index:4;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,179,71,.35);background:rgba(10,14,26,.72);backdrop-filter:blur(6px);font:600 13px/1.4 system-ui,sans-serif;color:#ffb347}
@@ -26,20 +26,20 @@
   .kz-actions button{flex:1 1 45%;padding:8px 6px;border-radius:10px;border:1px solid rgba(61,220,151,.4);background:rgba(61,220,151,.1);color:#3ddc97;font:600 11px/1 system-ui,sans-serif;cursor:pointer}
   .kz-actions button:hover{background:rgba(61,220,151,.22)}
   .kz-actions button.kz-warn{border-color:rgba(255,93,143,.45);background:rgba(255,93,143,.1);color:#ff5d8f}
-  @media (max-width:720px){.kz-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:42vh}.kz-hud{font-size:11px;top:8px;left:8px}}
+  @media (max-width:720px){.kz-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:40vh}.kz-hud{font-size:11px;top:8px;left:8px}}
 </style>
 </head>
 <body>
-<canvas id="kz-gl"></canvas>
+<canvas id="kz-sky"></canvas>
 <div id="kz-grade"></div><div id="kz-grain"></div>
-<div id="kz-load">проявляем реголит…</div>
+<div id="kz-load">проявляем небо…</div>
 <div id="kz-err" style="display:none;position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:9;max-width:80vw;padding:12px 18px;border-radius:12px;border:1px solid rgba(255,93,143,.6);background:rgba(16,22,40,.94);color:#ff5d8f;font:600 13px/1.5 system-ui,sans-serif"></div>
 <script>window.addEventListener('error', function (e) { var b = document.getElementById('kz-err'); if (b) { b.style.display = 'block'; b.textContent = 'сцена: ' + (e.message || 'ошибка'); } var l = document.getElementById('kz-load'); if (l) { l.style.display = 'none'; } });</script>
-<div class="kz-hud">лунный день <b id="kz-hud-day">20</b> · возраст <span id="kz-hud-age"></span> · видимость <span id="kz-hud-illum"></span></div>
-<aside class="kz-panel" aria-label="Регуляторы сцены">
-  <h3>Фаза и свет</h3><div id="kz-g1"></div>
-  <h3>Поверхность</h3><div id="kz-g2"></div>
-  <h3>Космос и кадр</h3><div id="kz-g3"></div>
+<div class="kz-hud">лунный день <b id="kz-hud-day">20</b> · возраст <span id="kz-hud-age"></span> · видимость <span id="kz-hud-illum"></span> · яркость <span id="kz-hud-bright"></span></div>
+<aside class="kz-panel" aria-label="Регуляторы неба">
+  <h3>Луна</h3><div id="kz-g1"></div>
+  <h3>Небо</h3><div id="kz-g2"></div>
+  <h3>Кадр</h3><div id="kz-g3"></div>
   <div class="kz-actions">
     <button id="kz-reset" type="button">Сброс</button>
     <button id="kz-rand" type="button">Случайно</button>
@@ -50,108 +50,122 @@
 <script src="lunar.js"></script>
 <script>
 (function () {
-  var canvas = document.getElementById('kz-gl');
-  var gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true }) || canvas.getContext('experimental-webgl', { antialias: true, preserveDrawingBuffer: true });
-  if (!gl) { var b0 = document.getElementById('kz-err'); b0.style.display = 'block'; b0.textContent = 'WebGL недоступен'; document.getElementById('kz-load').style.display = 'none'; return; }
-  var DEF = { day: 20, sun: 1.0, earthshine: 0.16, glow: 0.5, exposure: 1.0, moonScale: 1.15, spin: 0.03, relief: 1.4, maria: 0.55, stars: 1200, milky: 0.7, tilt: 90, grain: 0.06 };
+  var cv = document.getElementById('kz-sky');
+  var ctx = cv.getContext('2d');
+  if (!ctx) { var b0 = document.getElementById('kz-err'); b0.style.display = 'block'; b0.textContent = 'Canvas недоступен'; document.getElementById('kz-load').style.display = 'none'; return; }
+  var DEF = { day: 20, scale: 0.92, glow: 0.55, libration: 0.04, stars: 1300, milky: 0.7, tilt: 24, grain: 0.06, exposure: 1.0, horizon: 0.5 };
   var P = {}; for (var k0 in DEF) { P[k0] = DEF[k0]; }
   var calc = window.KZLunar ? KZLunar.now() : { day: 20 }; P.day = calc.day;
   function h2(x, y) { var n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
   function vnoise(x, y) { var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); var a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), d = h2(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
   function fbm(x, y, oct) { var s = 0, amp = 0.5, f = 1; for (var i = 0; i < oct; i++) { s += amp * vnoise(x * f, y * f); amp *= 0.5; f *= 2.03; } return s; }
-  function mkCanvas(n) { var c = document.createElement('canvas'); c.width = c.height = n; return c; }
-  function upload(c, mip) { var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (mip) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); } else { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); } return t; }
-  var N = 1024;
-  var craters = [];
-  for (var ci = 0; ci < 420; ci++) { craters.push({ x: Math.random() * N, y: Math.random() * N, r: 2.5 + Math.pow(Math.random(), 2.4) * 52, deep: 0.5 + Math.random() * 0.5 }); }
-  var moonH = mkCanvas(N), moonA = mkCanvas(N);
+  function mk(n) { var c = document.createElement('canvas'); c.width = c.height = n; return c; }
+  var MT = 1024;
+  var moonTex = mk(MT);
   (function () {
-    var gh = moonH.getContext('2d'), ga = moonA.getContext('2d');
-    var ih = gh.createImageData(N, N), ia = ga.createImageData(N, N);
-    for (var y = 0; y < N; y++) { for (var x = 0; x < N; x++) {
-      var u = x / N * 8, v = y / N * 4;
-      var g = 0.56 + fbm(u * 3, v * 3, 5) * 0.20 + fbm(u * 14, v * 14, 3) * 0.06;
-      var i = (y * N + x) * 4;
-      ih.data[i] = ih.data[i + 1] = ih.data[i + 2] = Math.max(0, Math.min(1, g)) * 255; ih.data[i + 3] = 255;
+    var g = moonTex.getContext('2d');
+    var im = g.createImageData(MT, MT);
+    for (var y = 0; y < MT; y++) { for (var x = 0; x < MT; x++) {
+      var dx = x - MT / 2, dy = y - MT / 2; var d = Math.sqrt(dx * dx + dy * dy) / (MT / 2);
+      var i = (y * MT + x) * 4;
+      if (d > 1) { im.data[i + 3] = 0; continue; }
+      var u = x / MT * 8, v = y / MT * 4;
+      var base = 0.60 + fbm(u * 3, v * 3, 5) * 0.18 + fbm(u * 15, v * 15, 3) * 0.06;
+      var ma = Math.max(0, Math.min(1, (0.46 - fbm(u * 1.15 + 7, v * 1.15 + 3, 5)) * 6));
+      base *= 1 - ma * 0.42;
+      var limb = Math.pow(Math.max(0, 1 - d * d), 0.30);
+      var g2 = Math.max(0, Math.min(1, base)) * limb;
       var tint = 0.95 + fbm(u * 9, v * 9, 3) * 0.10;
-      ia.data[i] = g * 255 * tint; ia.data[i + 1] = g * 255 * tint; ia.data[i + 2] = g * 255 * (tint + 0.03); ia.data[i + 3] = 255;
-    } }
-    gh.putImageData(ih, 0, 0); ga.putImageData(ia, 0, 0);
-    craters.forEach(function (c) {
-      var grd = gh.createRadialGradient(c.x, c.y, c.r * 0.08, c.x, c.y, c.r);
-      grd.addColorStop(0, 'rgba(30,30,34,' + (0.75 * c.deep) + ')');
-      grd.addColorStop(0.55, 'rgba(60,60,64,' + (0.45 * c.deep) + ')');
-      grd.addColorStop(0.78, 'rgba(240,240,246,' + (0.8 * c.deep) + ')');
-      grd.addColorStop(1, 'rgba(128,128,132,0)');
-      gh.fillStyle = grd; gh.beginPath(); gh.arc(c.x, c.y, c.r, 0, 7); gh.fill();
-      var ga2 = ga.createRadialGradient(c.x, c.y, c.r * 0.08, c.x, c.y, c.r);
-      ga2.addColorStop(0, 'rgba(52,52,56,' + (0.5 * c.deep) + ')');
-      ga2.addColorStop(0.6, 'rgba(84,84,88,' + (0.28 * c.deep) + ')');
-      ga2.addColorStop(0.8, 'rgba(226,226,232,' + (0.42 * c.deep) + ')');
-      ga2.addColorStop(1, 'rgba(128,128,132,0)');
-      ga.fillStyle = ga2; ga.beginPath(); ga.arc(c.x, c.y, c.r, 0, 7); ga.fill();
-      if (c.r > 24) {
-        gh.fillStyle = 'rgba(215,215,222,.55)'; gh.beginPath(); gh.arc(c.x, c.y, c.r * 0.13, 0, 7); gh.fill();
-        ga.strokeStyle = 'rgba(218,218,226,.14)'; ga.lineWidth = 1.3;
-        for (var ray = 0; ray < 10; ray++) { var an = Math.random() * 6.283; var len = c.r * (2 + Math.random() * 2.4); ga.beginPath(); ga.moveTo(c.x + Math.cos(an) * c.r * 0.9, c.y + Math.sin(an) * c.r * 0.9); ga.lineTo(c.x + Math.cos(an) * len, c.y + Math.sin(an) * len); ga.stroke(); }
-      }
-    });
-  })();
-  var moonNorm = mkCanvas(N);
-  (function () {
-    var src = moonH.getContext('2d').getImageData(0, 0, N, N).data;
-    var out = moonNorm.getContext('2d'); var oi = out.createImageData(N, N);
-    function hAt(x, y) { x = (x + N) % N; y = Math.max(0, Math.min(N - 1, y)); return src[(y * N + x) * 4] / 255; }
-    for (var y = 0; y < N; y++) { for (var x = 0; x < N; x++) {
-      var dx = (hAt(x + 1, y) - hAt(x - 1, y)) * 3.0; var dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 3.0;
-      var l = Math.sqrt(dx * dx + dy * dy + 1); var i = (y * N + x) * 4;
-      oi.data[i] = (-dx / l * 0.5 + 0.5) * 255; oi.data[i + 1] = (-dy / l * 0.5 + 0.5) * 255; oi.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; oi.data[i + 3] = 255;
-    } }
-    out.putImageData(oi, 0, 0);
-  })();
-  var mariaC = mkCanvas(512);
-  (function () {
-    var g = mariaC.getContext('2d'); var im = g.createImageData(512, 512);
-    for (var y = 0; y < 512; y++) { for (var x = 0; x < 512; x++) {
-      var u = x / 512 * 8, v = y / 512 * 4;
-      var m = fbm(u * 1.15 + 7, v * 1.15 + 3, 5);
-      var a = Math.max(0, Math.min(1, (0.46 - m) * 6));
-      var i = (y * 512 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = a * 255; im.data[i + 3] = 255;
+      im.data[i] = g2 * 255 * tint; im.data[i + 1] = g2 * 255 * tint; im.data[i + 2] = g2 * 255 * (tint + 0.03); im.data[i + 3] = 255;
     } }
     g.putImageData(im, 0, 0);
+    g.save(); g.beginPath(); g.arc(MT / 2, MT / 2, MT / 2, 0, 7); g.clip();
+    for (var c = 0; c < 430; c++) {
+      var an = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * MT * 0.48;
+      var cx = MT / 2 + Math.cos(an) * rr, cy = MT / 2 + Math.sin(an) * rr;
+      var r = 2.5 + Math.pow(Math.random(), 2.4) * 50, deep = 0.5 + Math.random() * 0.5;
+      var gr = g.createRadialGradient(cx - r * 0.22, cy - r * 0.22, r * 0.06, cx, cy, r);
+      gr.addColorStop(0, 'rgba(46,46,50,' + (0.55 * deep) + ')');
+      gr.addColorStop(0.55, 'rgba(78,78,82,' + (0.34 * deep) + ')');
+      gr.addColorStop(0.8, 'rgba(238,238,244,' + (0.5 * deep) + ')');
+      gr.addColorStop(1, 'rgba(128,128,132,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+      if (r > 24) {
+        g.fillStyle = 'rgba(220,220,228,.5)'; g.beginPath(); g.arc(cx, cy, r * 0.13, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(222,222,230,.13)'; g.lineWidth = 1.3;
+        for (var ray = 0; ray < 10; ray++) { var a2 = Math.random() * 6.283; var len = r * (2 + Math.random() * 2.4); g.beginPath(); g.moveTo(cx + Math.cos(a2) * r * 0.9, cy + Math.sin(a2) * r * 0.9); g.lineTo(cx + Math.cos(a2) * len, cy + Math.sin(a2) * len); g.stroke(); }
+      }
+    }
+    g.restore();
   })();
-  var grainC = mkCanvas(128);
+  var shadowTex = mk(MT);
+  function bakePhase(age) {
+    var g = shadowTex.getContext('2d');
+    g.clearRect(0, 0, MT, MT);
+    var th = 2 * Math.PI * age / 29.530588853;
+    var a = Math.cos(th) * MT / 2;
+    var waxing = age < 29.530588853 / 2;
+    g.save();
+    if (!waxing) { g.translate(MT, 0); g.scale(-1, 1); }
+    g.fillStyle = '#000';
+    g.beginPath(); g.arc(MT / 2, MT / 2, MT / 2, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fill();
+    if (a > 0) { g.beginPath(); g.ellipse(MT / 2, MT / 2, a, MT / 2, 0, 0, 7); g.fill(); }
+    else if (a < 0) { g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(MT / 2, MT / 2, -a, MT / 2, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }
+    g.restore();
+  }
+  var milkyTex = mk(1024);
+  (function () {
+    var g = milkyTex.getContext('2d');
+    for (var i = 0; i < 9000; i++) {
+      var t = Math.random(); var x = t * 1024;
+      var band = 512 + (fbm(t * 6, 3.7, 4) - 0.5) * 260 + (Math.random() - 0.5) * 150;
+      var lane = fbm(t * 9 + 2, band * 0.01, 4);
+      if (lane > 0.60 && Math.random() < 0.8) { continue; }
+      var al = 0.05 + Math.random() * 0.22;
+      var hue = Math.random();
+      g.fillStyle = hue < 0.5 ? 'rgba(255,214,170,' + al + ')' : (hue < 0.8 ? 'rgba(160,190,255,' + al + ')' : 'rgba(255,150,180,' + al + ')');
+      var s = Math.random() < 0.9 ? 1 : 2;
+      g.fillRect(x, band, s, s);
+    }
+    var gr = g.createLinearGradient(0, 300, 0, 724);
+    gr.addColorStop(0, 'rgba(120,150,255,0)'); gr.addColorStop(0.5, 'rgba(150,170,255,.05)'); gr.addColorStop(1, 'rgba(120,150,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 300, 1024, 424);
+  })();
+  var horizonTex = document.createElement('canvas');
+  function bakeHorizon(w, h) {
+    horizonTex.width = w; horizonTex.height = h;
+    var g = horizonTex.getContext('2d');
+    var base = h * 0.86;
+    var gr = g.createLinearGradient(0, base - h * 0.18, 0, h);
+    gr.addColorStop(0, 'rgba(20,40,60,0)'); gr.addColorStop(0.6, 'rgba(16,30,48,.55)'); gr.addColorStop(1, 'rgba(6,10,18,.95)');
+    g.fillStyle = gr; g.fillRect(0, base - h * 0.18, w, h * 0.18 + h * 0.14);
+    g.fillStyle = '#05080f';
+    g.beginPath(); g.moveTo(0, h);
+    for (var x = 0; x <= w; x += 8) { var y = base + fbm(x * 0.004, 7.3, 4) * h * 0.05 - h * 0.02; g.lineTo(x, y); }
+    g.lineTo(w, h); g.closePath(); g.fill();
+    g.fillStyle = '#03060c';
+    g.beginPath(); g.moveTo(0, h);
+    for (var x2 = 0; x2 <= w; x2 += 6) { var y2 = base + h * 0.035 + fbm(x2 * 0.006 + 31, 2.1, 4) * h * 0.045; g.lineTo(x2, y2); }
+    g.lineTo(w, h); g.closePath(); g.fill();
+    for (var tI = 0; tI < 60; tI++) {
+      var tx = Math.random() * w; var ty = base + h * 0.03 + fbm(tx * 0.006 + 31, 2.1, 4) * h * 0.045;
+      var th2 = 6 + Math.random() * 16;
+      g.fillStyle = '#020409';
+      g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - 3 - Math.random() * 3, ty + th2); g.lineTo(tx + 3 + Math.random() * 3, ty + th2); g.closePath(); g.fill();
+    }
+  }
+  var grainC = mk(128);
   (function () { var g = grainC.getContext('2d'); var im = g.createImageData(128, 128); for (var i = 0; i < im.data.length; i += 4) { var v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } g.putImageData(im, 0, 0); document.getElementById('kz-grain').style.backgroundImage = 'url(' + grainC.toDataURL() + ')'; })();
-  function sh(type, src2) { var s = gl.createShader(type); gl.shaderSource(s, src2); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { throw new Error(gl.getShaderInfoLog(s)); } return s; }
-  function prog(vs, fs) { var p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { throw new Error(gl.getProgramInfoLog(p)); } return p; }
-  var VS = 'attribute vec3 aP; attribute vec3 aN; attribute vec3 aT; attribute vec2 aUv; uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; varying vec3 vN; varying vec3 vT; varying vec3 vW; varying vec2 vUv; void main(){ vec4 w = uModel * vec4(aP,1.0); vW = w.xyz; vN = mat3(uModel) * aN; vT = mat3(uModel) * aT; vUv = aUv; gl_Position = uProj * uView * w; }';
-  var FS = 'precision mediump float; varying vec3 vN; varying vec3 vT; varying vec3 vW; varying vec2 vUv; uniform sampler2D uAlbedo; uniform sampler2D uMaria; uniform sampler2D uNormalTex; uniform float uRelief; uniform float uMariaI; uniform vec3 uKeyDir; uniform float uKeyI; uniform float uExposure; uniform float uEarthshine; uniform vec3 uAmb; uniform vec3 uFogCol; uniform float uFogD; uniform vec3 uCam; vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); } void main(){ vec3 N0 = normalize(vN); vec3 T = normalize(vT - N0 * dot(vT, N0)); vec3 B = cross(N0, T); vec3 nm = texture2D(uNormalTex, vUv).xyz * 2.0 - 1.0; nm.xy *= uRelief; vec3 N = normalize(T * nm.x + B * nm.y + N0 * max(nm.z, 0.25)); vec3 V = normalize(uCam - vW); vec3 L = normalize(uKeyDir); float ndl = dot(N, L); float day = smoothstep(-0.05, 0.12, ndl); vec3 base = texture2D(uAlbedo, vUv).rgb; float ma = texture2D(uMaria, vUv).r; base = mix(base, base * 0.42, ma * uMariaI); float limb = pow(max(dot(N0, V), 0.0), 0.30); vec3 col = base * (uAmb + vec3(0.035) + vec3(1.0,0.97,0.90) * max(ndl, 0.0) * uKeyI); col += vec3(0.34,0.44,0.62) * uEarthshine * (1.0 - day) * base * 0.7; vec3 H = normalize(L + V); col += vec3(1.0,0.98,0.92) * pow(max(dot(N,H),0.0), 26.0) * 0.05 * day; col *= limb; float d = length(vW); float f = 1.0 - exp(-uFogD*uFogD*d*d); col = mix(col, uFogCol, clamp(f,0.0,1.0)); col = pow(aces(col * uExposure), vec3(0.4545)); gl_FragColor = vec4(col, 1.0); }';
-  var SVS = 'attribute vec3 aP; attribute vec3 aC; attribute float aPh; uniform mat4 uProj; uniform mat4 uView; uniform float uSize; uniform float uTime; varying vec3 vC; varying float vTw; void main(){ vec4 mv = uView * vec4(aP,1.0); gl_Position = uProj * mv; float tw = 0.75 + 0.25 * sin(uTime * 0.0011 + aPh * 6.2831); vTw = tw; gl_PointSize = max(1.0, uSize * tw * (600.0 / max(1.0, -mv.z))); vC = aC; }';
-  var SFS = 'precision mediump float; varying vec3 vC; varying float vTw; uniform float uAlpha; void main(){ vec2 c = gl_PointCoord - vec2(0.5); float d = length(c); float a = smoothstep(0.5, 0.04, d) * uAlpha * vTw; gl_FragColor = vec4(vC * a, a); }';
-  var GVS = 'attribute vec2 aC; uniform mat4 uProj; uniform mat4 uView; uniform vec3 uCenter; uniform float uScale; varying vec2 vUv; void main(){ vec4 cv = uView * vec4(uCenter,1.0); cv.xy += aC * uScale; vUv = aC; gl_Position = uProj * cv; }';
-  var GFS = 'precision mediump float; varying vec2 vUv; uniform float uI; void main(){ float d = length(vUv); float a = smoothstep(1.0, 0.0, d); a = a * a * a * uI; vec3 col = mix(vec3(0.85,0.88,1.0), vec3(1.0,0.98,0.92), a); gl_FragColor = vec4(col * a, a); }';
-  var pSurf = prog(VS, FS), pStar = prog(SVS, SFS), pGlow = prog(GVS, GFS);
-  function buf(data, target) { var b = gl.createBuffer(); gl.bindBuffer(target || gl.ARRAY_BUFFER, b); gl.bufferData(target || gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; }
-  function sphere(lat, lon) { var pos = [], nor = [], tan = [], uv = [], idx = []; for (var i = 0; i <= lat; i++) { var th = i / lat * Math.PI; for (var j = 0; j <= lon; j++) { var ph = j / lon * 2 * Math.PI; var x = Math.sin(th) * Math.cos(ph), y = Math.cos(th), z = Math.sin(th) * Math.sin(ph); pos.push(x, y, z); nor.push(x, y, z); tan.push(-Math.sin(ph), 0, Math.cos(ph)); uv.push(j / lon, i / lat); } } for (var i2 = 0; i2 < lat; i2++) { for (var j2 = 0; j2 < lon; j2++) { var a = i2 * (lon + 1) + j2, b2 = a + lon + 1; idx.push(a, b2, a + 1, b2, b2 + 1, a + 1); } } return { p: buf(new Float32Array(pos)), n: buf(new Float32Array(nor)), t: buf(new Float32Array(tan)), u: buf(new Float32Array(uv)), i: buf(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), count: idx.length }; }
-  var sph = sphere(64, 96);
-  var tMoonA = upload(moonA, true), tMoonN = upload(moonNorm, true), tMaria = upload(mariaC, true);
-  function starBuf(n, spread, cols, band) { var pos = [], col = [], ph = []; for (var i = 0; i < n; i++) { var t = Math.random() * Math.PI * 2; var ph2 = Math.acos(2 * Math.random() - 1); if (band) { ph2 = Math.PI / 2 + (Math.random() - 0.5) * 0.5 + (fbm(t * 3, i * 0.01, 3) - 0.5) * 0.3; if (fbm(t * 5 + 2, i * 0.007, 4) > 0.62 && Math.random() < 0.75) { continue; } } var r = spread * (0.6 + Math.random() * 0.4); pos.push(r * Math.sin(ph2) * Math.cos(t), r * Math.cos(ph2), r * Math.sin(ph2) * Math.sin(t)); var c = cols[i % cols.length]; var lum = 0.5 + Math.random() * 0.5; col.push(c[0] * lum, c[1] * lum, c[2] * lum); ph.push(Math.random()); } return { p: buf(new Float32Array(pos)), c: buf(new Float32Array(col)), ph: buf(new Float32Array(ph)), n: ph.length }; }
-  var stars = starBuf(1500, 900, [[1, 1, 1], [0.75, 0.85, 1], [1, 0.85, 0.65]], false);
-  var milky = starBuf(2600, 700, [[1, 0.62, 0.42], [0.55, 0.75, 1], [1, 0.86, 0.66], [0.9, 0.5, 0.62]], true);
-  var dust = starBuf(220, 20, [[1, 0.7, 0.28], [0.3, 0.76, 1]], false);
-  var quad = buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
-  function ident() { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); }
-  function mul(a, b) { var o = new Float32Array(16); for (var c = 0; c < 4; c++) { for (var r = 0; r < 4; r++) { var s = 0; for (var k = 0; k < 4; k++) { s += a[k * 4 + r] * b[c * 4 + k]; } o[c * 4 + r] = s; } } return o; }
-  function persp(fov, asp, n, f) { var t = 1 / Math.tan(fov / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); }
-  function norm(v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
-  function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
-  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-  function look(e, c) { var z = norm([e[0] - c[0], e[1] - c[1], e[2] - c[2]]); var x = norm(cross([0, 1, 0], z)); var y = cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]); }
-  function model(s, ry) { var c = Math.cos(ry), s2 = Math.sin(ry); return new Float32Array([c * s, 0, -s2 * s, 0, 0, s, 0, 0, s2 * s, 0, c * s, 0, 0, 0, 0, 1]); }
+  var stars = [];
+  function bakeStars() {
+    stars = [];
+    for (var i = 0; i < 2000; i++) { stars.push({ x: Math.random(), y: Math.random() * 0.9, r: 0.4 + Math.pow(Math.random(), 2.5) * 1.5, ph: Math.random() * 6.283, sp: 0.4 + Math.random() * 1.4, c: Math.random() < 0.6 ? '255,255,255' : (Math.random() < 0.5 ? '170,195,255' : '255,214,170') }); }
+  }
+  bakeStars();
   var DEFS = [
-    ['g1', 'day', 'Лунный день', 1, 30, 1], ['g1', 'sun', 'Солнце', 0.5, 1.6, 0.05], ['g1', 'earthshine', 'Пепельный свет', 0, 0.35, 0.01], ['g1', 'glow', 'Гало', 0.15, 0.9, 0.05], ['g1', 'exposure', 'Экспозиция', 0.7, 1.4, 0.05],
-    ['g2', 'moonScale', 'Масштаб', 0.8, 1.8, 0.05], ['g2', 'spin', 'Вращение', 0, 0.12, 0.01], ['g2', 'relief', 'Глубина кратеров', 0.6, 2.4, 0.05], ['g2', 'maria', 'Моря', 0.3, 0.8, 0.05],
-    ['g3', 'stars', 'Звёзды', 400, 1500, 10], ['g3', 'milky', 'Млечный Путь', 0.3, 1, 0.05], ['g3', 'tilt', 'Наклон пояса', 40, 140, 1], ['g3', 'grain', 'Зерно плёнки', 0.02, 0.12, 0.01]
+    ['g1', 'day', 'Лунный день', 1, 30, 1], ['g1', 'scale', 'Размер Луны', 0.6, 1, 0.02], ['g1', 'glow', 'Гало', 0, 1, 0.05], ['g1', 'libration', 'Либрация', 0, 0.15, 0.01], ['g1', 'exposure', 'Экспозиция', 0.7, 1.3, 0.05],
+    ['g2', 'stars', 'Звёзды', 200, 2000, 20], ['g2', 'milky', 'Млечный Путь', 0, 1, 0.05], ['g2', 'tilt', 'Наклон пояса', 0, 180, 1], ['g2', 'horizon', 'Горизонт', 0, 1, 0.05],
+    ['g3', 'grain', 'Зерно плёнки', 0.02, 0.12, 0.01]
   ];
   var inputs = {};
   DEFS.forEach(function (d) {
@@ -162,86 +176,88 @@
     inp.addEventListener('input', function () { P[d[1]] = parseFloat(inp.value); apply(); });
   });
   function syncUI() { for (var k in inputs) { inputs[k].value = P[k]; document.getElementById('kz-out-' + k).textContent = Math.round(P[k] * 100) / 100; } }
-  var keyDir = [1, 0.3, 0.6];
+  var age = 19.5, illum = 0.77, bright = 0.93;
   function apply() {
-    var age = (P.day - 1) + 0.5; var illum = (1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2;
-    var ang = 2 * Math.PI * age / 29.530588853;
-    keyDir = norm([Math.cos(ang), 0.28, Math.sin(ang)]);
-    var want = ang + 0.55;
-    if (!window.__kzFramed) { theta = want; tTheta = want; window.__kzFramed = true; }
-    else if (performance.now() - lastDrag > 4000) { tTheta = want; }
+    age = (P.day - 1) + 0.5;
+    illum = (1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2;
+    bright = (0.70 + 0.30 * illum) * P.exposure;
+    bakePhase(age);
     document.getElementById('kz-hud-day').textContent = P.day;
     document.getElementById('kz-hud-age').textContent = Math.floor(age) + 'д ' + Math.floor((age % 1) * 24) + 'ч';
     document.getElementById('kz-hud-illum').textContent = (illum * 100).toFixed(2).replace('.', ',') + ' %';
+    document.getElementById('kz-hud-bright').textContent = Math.round((0.70 + 0.30 * illum) * 100) + ' %';
     document.getElementById('kz-grain').style.opacity = P.grain;
     syncUI();
   }
-  var theta = 0.5, phi = 1.35, dist = 7.5, tTheta = theta, tPhi = phi, tDist = dist, lastDrag = 0, moonRot = 0, starRot = 0;
-  var pointers = {}, pinch = 0;
-  canvas.addEventListener('pointerdown', function (e) { pointers[e.pointerId] = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); lastDrag = performance.now(); if (Object.keys(pointers).length === 2) { var ps = Object.values(pointers); pinch = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]); } startAudio(); });
-  canvas.addEventListener('pointermove', function (e) { if (!pointers[e.pointerId]) { return; } var prev = pointers[e.pointerId]; pointers[e.pointerId] = [e.clientX, e.clientY]; lastDrag = performance.now(); var ids = Object.keys(pointers); if (ids.length === 1) { tTheta -= (e.clientX - prev[0]) * 0.005; tPhi = Math.max(0.25, Math.min(2.6, tPhi + (e.clientY - prev[1]) * 0.005)); } else if (ids.length === 2) { var ps = Object.values(pointers); var d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]); tDist = Math.max(3, Math.min(20, tDist - (d - pinch) * 0.02)); pinch = d; } });
-  function pup(e) { delete pointers[e.pointerId]; }
-  canvas.addEventListener('pointerup', pup); canvas.addEventListener('pointercancel', pup);
-  canvas.addEventListener('wheel', function (e) { e.preventDefault(); tDist = Math.max(3, Math.min(20, tDist + e.deltaY * 0.008)); lastDrag = performance.now(); }, { passive: false });
-  var W = 1, H = 1;
-  function fit() { var pr = Math.min(window.devicePixelRatio || 1, 2); W = Math.floor(window.innerWidth * pr); H = Math.floor(window.innerHeight * pr); canvas.width = W; canvas.height = H; gl.viewport(0, 0, W, H); }
+  var W = 1, H = 1, PR = 1;
+  function fit() {
+    PR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.floor(window.innerWidth * PR); H = Math.floor(window.innerHeight * PR);
+    cv.width = W; cv.height = H;
+    bakeHorizon(W, H);
+  }
   window.addEventListener('resize', fit); fit();
+  var panX = 0, panY = 0, tPanX = 0, tPanY = 0, zoom = 1, tZoom = 1, lastDrag = 0;
+  var pointers = {}, pinch = 0;
+  cv.addEventListener('pointerdown', function (e) { pointers[e.pointerId] = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); lastDrag = performance.now(); if (Object.keys(pointers).length === 2) { var ps = Object.values(pointers); pinch = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]); } startAudio(); });
+  cv.addEventListener('pointermove', function (e) { if (!pointers[e.pointerId]) { return; } var prev = pointers[e.pointerId]; pointers[e.pointerId] = [e.clientX, e.clientY]; lastDrag = performance.now(); var ids = Object.keys(pointers); if (ids.length === 1) { tPanX += (e.clientX - prev[0]) * PR * 0.6; tPanY += (e.clientY - prev[1]) * PR * 0.6; } else if (ids.length === 2) { var ps = Object.values(pointers); var d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]); tZoom = Math.max(0.6, Math.min(1, tZoom + (d - pinch) * 0.002)); pinch = d; } });
+  function pup(e) { delete pointers[e.pointerId]; }
+  cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup);
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); tZoom = Math.max(0.6, Math.min(1, tZoom - e.deltaY * 0.0008)); lastDrag = performance.now(); }, { passive: false });
   var muted = false, actx = null, master = null;
   function startAudio() { if (actx || muted) { return; } try { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 0.05; master.connect(actx.destination); var o1 = actx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 55; var o2 = actx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 82.5; var g2 = actx.createGain(); g2.gain.value = 0.4; o2.connect(g2); g2.connect(master); o1.connect(master); var lfo = actx.createOscillator(); lfo.frequency.value = 0.07; var lg = actx.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(master.gain); o1.start(); o2.start(); lfo.start(); } catch (e) {} }
   function setMuted(m) { muted = m; if (master) { master.gain.value = m ? 0 : 0.05; } var b = document.getElementById('kz-sound-local'); b.textContent = m ? 'звук выкл' : 'звук вкл'; b.setAttribute('aria-pressed', m); b.classList.toggle('kz-warn', m); }
   document.getElementById('kz-sound-local').addEventListener('click', function () { setMuted(!muted); startAudio(); try { parent.postMessage({ type: 'kz-sound-state', muted: muted }, '*'); } catch (e) {} });
   window.addEventListener('message', function (e) { var m = e.data || {}; if (m.type === 'kz-sound') { setMuted(!!m.muted); if (!muted) { startAudio(); } } if (m.type === 'kz-day' && m.day) { P.day = m.day; apply(); } });
-  document.getElementById('kz-reset').addEventListener('click', function () { for (var k in DEF) { P[k] = DEF[k]; } P.day = calc.day; apply(); });
+  document.getElementById('kz-reset').addEventListener('click', function () { for (var k in DEF) { P[k] = DEF[k]; } P.day = calc.day; tPanX = 0; tPanY = 0; tZoom = 1; apply(); });
   document.getElementById('kz-rand').addEventListener('click', function () { DEFS.forEach(function (d) { if (d[1] === 'day') { return; } P[d[1]] = d[3] + Math.random() * (d[4] - d[3]); }); apply(); });
-  document.getElementById('kz-png').addEventListener('click', function () { var a = document.createElement('a'); a.download = 'lunoxod-day-' + P.day + '.png'; a.href = canvas.toDataURL('image/png'); a.click(); });
-  function attr(p, name, b, size) { var l = gl.getAttribLocation(p, name); if (l < 0) { return; } gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); }
-  function uni(p, name) { return gl.getUniformLocation(p, name); }
-  function texUnit(p, name, t, unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(uni(p, name), unit); }
-  var proj = ident(), view = ident(), eye = [0, 0, 7.5];
-  function drawStars(s, alpha, size, tilt, t) {
-    gl.useProgram(pStar);
-    attr(pStar, 'aP', s.p, 3); attr(pStar, 'aC', s.c, 3); attr(pStar, 'aPh', s.ph, 1);
-    var v = view;
-    if (tilt) { var c = Math.cos(tilt), s2 = Math.sin(tilt); v = mul(view, new Float32Array([1, 0, 0, 0, 0, c, s2, 0, 0, -s2, c, 0, 0, 0, 0, 1])); }
-    gl.uniformMatrix4fv(uni(pStar, 'uProj'), false, proj); gl.uniformMatrix4fv(uni(pStar, 'uView'), false, v);
-    gl.uniform1f(uni(pStar, 'uSize'), size); gl.uniform1f(uni(pStar, 'uAlpha'), alpha); gl.uniform1f(uni(pStar, 'uTime'), t);
-    gl.drawArrays(gl.POINTS, 0, s.n);
-  }
-  var raf = 0;
+  document.getElementById('kz-png').addEventListener('click', function () { var a = document.createElement('a'); a.download = 'lunoxod-day-' + P.day + '.png'; a.href = cv.toDataURL('image/png'); a.click(); });
+  var raf = 0, drift = 0;
   function loop(t) {
     raf = requestAnimationFrame(loop);
-    if (performance.now() - lastDrag > 3000) { tTheta += 0.0004; }
-    theta += (tTheta - theta) * 0.08; phi += (tPhi - phi) * 0.08; dist += (tDist - dist) * 0.08;
-    eye = [dist * Math.sin(phi) * Math.cos(theta), dist * Math.cos(phi), dist * Math.sin(phi) * Math.sin(theta)];
-    view = look(eye, [0, 0, 0]); proj = persp(46 * Math.PI / 180, W / H, 0.1, 4000);
-    moonRot += P.spin * 0.02; starRot += 0.00005;
-    gl.clearColor(0.016, 0.024, 0.06, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    var vr = mul(view, new Float32Array([Math.cos(starRot), 0, -Math.sin(starRot), 0, 0, 1, 0, 0, Math.sin(starRot), 0, Math.cos(starRot), 0, 0, 0, 0, 1]));
-    var saveView = view; view = vr;
-    drawStars(stars, 0.85 * (P.stars / 1500), 1.5, 0, t);
-    drawStars(milky, P.milky * 0.5, 2.0, P.tilt * Math.PI / 180, t);
-    drawStars(dust, 0.35, 1.1, 0, t);
-    view = saveView;
-    gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    gl.useProgram(pSurf);
-    attr(pSurf, 'aP', sph.p, 3); attr(pSurf, 'aN', sph.n, 3); attr(pSurf, 'aT', sph.t, 3); attr(pSurf, 'aUv', sph.u, 2);
-    gl.uniformMatrix4fv(uni(pSurf, 'uProj'), false, proj); gl.uniformMatrix4fv(uni(pSurf, 'uView'), false, view);
-    gl.uniformMatrix4fv(uni(pSurf, 'uModel'), false, model(P.moonScale, moonRot));
-    texUnit(pSurf, 'uAlbedo', tMoonA, 0); texUnit(pSurf, 'uMaria', tMaria, 1); texUnit(pSurf, 'uNormalTex', tMoonN, 2);
-    gl.uniform1f(uni(pSurf, 'uRelief'), P.relief); gl.uniform1f(uni(pSurf, 'uMariaI'), P.maria);
-    gl.uniform3fv(uni(pSurf, 'uKeyDir'), keyDir); gl.uniform1f(uni(pSurf, 'uKeyI'), P.sun); gl.uniform1f(uni(pSurf, 'uExposure'), P.exposure);
-    gl.uniform1f(uni(pSurf, 'uEarthshine'), P.earthshine); gl.uniform3f(uni(pSurf, 'uAmb'), 0.045, 0.055, 0.085);
-    gl.uniform3f(uni(pSurf, 'uFogCol'), 0.016, 0.024, 0.06); gl.uniform1f(uni(pSurf, 'uFogD'), 0.0012); gl.uniform3fv(uni(pSurf, 'uCam'), eye);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sph.i); gl.drawElements(gl.TRIANGLES, sph.count, gl.UNSIGNED_SHORT, 0);
-    gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(pGlow);
-    attr(pGlow, 'aC', quad, 2);
-    gl.uniformMatrix4fv(uni(pGlow, 'uProj'), false, proj); gl.uniformMatrix4fv(uni(pGlow, 'uView'), false, view);
-    gl.uniform3f(uni(pGlow, 'uCenter'), 0, 0, 0); gl.uniform1f(uni(pGlow, 'uScale'), P.moonScale * (1.7 + P.glow * 1.1));
-    gl.uniform1f(uni(pGlow, 'uI'), (0.10 + P.glow * 0.16) * (0.92 + 0.08 * Math.sin(t * 0.00044)));
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+    if (performance.now() - lastDrag > 3500) { drift += 0.00004; tPanX = Math.sin(drift * 6) * W * 0.012; tPanY = Math.cos(drift * 4) * H * 0.008; }
+    panX += (tPanX - panX) * 0.07; panY += (tPanY - panY) * 0.07; zoom += (tZoom - zoom) * 0.08;
+    var r = Math.min(W, H) * 0.34 * P.scale * zoom;
+    var pad = r * 1.12;
+    var cx = Math.max(pad, Math.min(W - pad, W / 2 + panX));
+    var cy = Math.max(pad, Math.min(H - pad - H * 0.10 * P.horizon, H * 0.42 + panY));
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#04060f'); bg.addColorStop(0.62, '#071021'); bg.addColorStop(1, '#0a1626');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.globalAlpha = P.milky * 0.8;
+    ctx.translate(W / 2 + panX * 0.3, H * 0.4 + panY * 0.3);
+    ctx.rotate(P.tilt * Math.PI / 180);
+    ctx.drawImage(milkyTex, -W * 0.75, -H * 0.35, W * 1.5, H * 0.7);
+    ctx.restore();
+    var n = Math.floor(P.stars);
+    for (var i = 0; i < n; i++) {
+      var s = stars[i];
+      var tw = 0.55 + 0.45 * Math.sin(t * 0.001 * s.sp + s.ph);
+      var sx = (s.x * W + panX * 0.15 + drift * W * 0.02) % W; if (sx < 0) { sx += W; }
+      var sy = s.y * H + panY * 0.15;
+      ctx.fillStyle = 'rgba(' + s.c + ',' + (0.25 + 0.6 * tw).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(sx, sy, s.r * PR * (0.8 + 0.3 * tw), 0, 7); ctx.fill();
+    }
+    var glowA = (0.10 + P.glow * 0.22) * (0.35 + 0.65 * illum) * (0.92 + 0.08 * Math.sin(t * 0.00044));
+    var gr = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 2.1);
+    gr.addColorStop(0, 'rgba(255,244,214,' + glowA.toFixed(3) + ')');
+    gr.addColorStop(0.45, 'rgba(255,196,120,' + (glowA * 0.35).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(255,179,71,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r * 2.1, 0, 7); ctx.fill();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.sin(t * 0.00005) * P.libration);
+    ctx.globalAlpha = 0.05 + 0.05 * (1 - illum);
+    ctx.drawImage(moonTex, -r, -r, r * 2, r * 2);
+    ctx.globalAlpha = Math.max(0, Math.min(1, bright));
+    ctx.drawImage(moonTex, -r, -r, r * 2, r * 2);
+    ctx.globalAlpha = 0.93;
+    ctx.drawImage(shadowTex, -r, -r, r * 2, r * 2);
+    ctx.restore();
+    ctx.globalAlpha = P.horizon;
+    ctx.drawImage(horizonTex, 0, 0);
+    ctx.globalAlpha = 1;
   }
   apply(); loop(0);
   var ld = document.getElementById('kz-load'); ld.style.opacity = '0'; setTimeout(function () { ld.style.display = 'none'; }, 700);
